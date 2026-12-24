@@ -24,6 +24,7 @@ jobs:
       TMB_DIST: ${{ github.workspace }}/.tmos-ci/TMOS-data/work/apps/TMB/browser
       DEPOT_TOOLS: ${{ github.workspace }}/depot_tools
       TMOS_MEDIA_RUNTIME_SOURCE: ${{ github.workspace }}/.tmos-ci/media-runtime
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout TMB-Linux
         uses: actions/checkout@v4
