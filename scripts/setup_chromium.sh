@@ -351,7 +351,7 @@ if grep -qF "$FILESEL_MARK" "$SHELL_BUILD"; then
 else
   log "Compiling content/shell's ShellFileSelectHelper on Linux"
   [[ $(grep -Fxc '    "browser/shell_platform_delegate.h",' "$SHELL_BUILD") -eq 1 ]] || die "setup: ShellFileSelectHelper anchor count is not one"
-  sed -i '/^[[:space:]]*"browser/shell_platform_delegate.h",$/i\    # --- TMA compiles ShellFileSelectHelper (added by scripts/setup_chromium.sh) ---\n    "browser/shell_file_select_helper.cc",\n    "browser/shell_file_select_helper.h",' "$SHELL_BUILD"
+  sed -i '/^[[:space:]]*"browser\/shell_platform_delegate.h",$/i\    # --- TMA compiles ShellFileSelectHelper (added by scripts/setup_chromium.sh) ---\n    "browser/shell_file_select_helper.cc",\n    "browser/shell_file_select_helper.h",' "$SHELL_BUILD"
 fi
 
 # --- generate ---------------------------------------------------------------

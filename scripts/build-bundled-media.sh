@@ -116,7 +116,7 @@ MESA_OPTIONS=(
   -Dgallium-drivers=radeonsi -Dvulkan-drivers=amd -Dvideo-codecs=all
   -Dplatforms=wayland,x11 -Dglx=dri -Degl=enabled -Dglvnd=enabled -Dgbm=enabled
   -Dgles1=enabled -Dgles2=enabled -Dshared-glapi=enabled -Dgallium-va=enabled
-  -Dllvm=enabled -Dbuild-tests=false '-Dtools=[]' -Dgallium-vdpau=disabled
+  -Dllvm=enabled -Dbuild-tests=false '-Dtools=[]'
 )
 if grep -Eq "['\"]gallium-rusticl['\"]" "$MESA_SRC/meson.options" 2>/dev/null; then
   MESA_OPTIONS+=(-Dgallium-rusticl=false)
