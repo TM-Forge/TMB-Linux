@@ -307,7 +307,7 @@ fi
 # --- AMD-only Mesa (radeonsi VA-API + RADV Vulkan + EGL/GBM) ------------------
 MESA_USR="$(find_mesa_stage || true)"
 MESA_TMP=""
-MESA_TAG="${TMOS_MESA_TAG:-mesa-26.3.2}"
+MESA_TAG="${TMOS_MESA_TAG:-}"
 if [[ -z $MESA_USR ]]; then
   MESA_TMP="$(mktemp -d "${TMPDIR:-/tmp}/tms-mesa-rpm.XXXXXX")"
   TEMP_DIRS+=("$MESA_TMP")
@@ -363,7 +363,11 @@ mesa_version="${gallium##*/libgallium-}"
 mesa_version="${mesa_version%.so}"
 mesa_config="$(cd -- "${MESA_USR%/usr}/.." && pwd)/configuration.txt"
 mesa_commit=""
-[[ -s $mesa_config ]] && mesa_commit="$(sed -nE 's/^commit=([0-9a-f]{40})$/\1/p' "$mesa_config" | head -n1)"
+if [[ -s $mesa_config ]]; then
+  [[ -n $MESA_TAG ]] || MESA_TAG="$(sed -nE 's/^tag=([^[:space:]]+)$/\1/p' "$mesa_config" | head -n1)"
+  mesa_commit="$(sed -nE 's/^commit=([0-9a-f]{40})$/\1/p' "$mesa_config" | head -n1)"
+fi
+[[ -n $MESA_TAG ]] || MESA_TAG="mesa-$mesa_version"
 printf '{"tag":"%s","version":"%s","commit":"%s","gallium_drivers":"radeonsi","vulkan_drivers":"amd","vaapi_driver":"radeonsi","vulkan_icd":"share/vulkan/icd.d/radeon_icd.x86_64.json"}\n' \
   "$MESA_TAG" "$mesa_version" "${mesa_commit:-unknown}" >"$OUT/mesa/manifest.json"
 [[ -s "$OUT/mesa/share/vulkan/icd.d/radeon_icd.x86_64.json" ]] ||

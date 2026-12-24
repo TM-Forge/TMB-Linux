@@ -63,8 +63,17 @@ jobs:
 
       - name: Fetch FFmpeg-Build and Mesa-Build release runtime
         run: |
+          set -euo pipefail
           chmod +x scripts/*.sh
-          scripts/fetch-bundled-media.sh "$TMOS_MEDIA_RUNTIME_SOURCE"
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/TM-Forge/FFmpeg-Build/main/ffmpeg-build.conf" \
+            -o "$RUNNER_TEMP/ffmpeg-build.conf"
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/TM-Forge/Mesa-Build/main/mesa-build.conf" \
+            -o "$RUNNER_TEMP/mesa-build.conf"
+          FFMPEG_BUILD_CONFIG="$RUNNER_TEMP/ffmpeg-build.conf" \
+            MESA_BUILD_CONFIG="$RUNNER_TEMP/mesa-build.conf" \
+            scripts/fetch-bundled-media.sh "$TMOS_MEDIA_RUNTIME_SOURCE"
 
       - name: Setup TMB Chromium source
         run: |

@@ -11,7 +11,7 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 - เบราว์เซอร์ Chromium แบบมีแท็บพร้อมแบรนด์ TMB และ UI ของ TMB
 - เปิด URL จากแอปอื่นและไฟล์ desktop: `tmb URL`, `tmb --open-url URL`, `tmb-open-url URL`, desktop `%U`
 - Chromium build ด้วย FFmpeg ภายในตัวเอง: `media_use_ffmpeg = true`, `ffmpeg_branding = "Chrome"`, `proprietary_codecs = true` สำหรับ H.264/AAC
-- runtime ที่ฝังอยู่: FFmpeg `n9.1`, libva `2.24.1`, Mesa `26.3.2` เฉพาะ AMD (radeonsi VA-API/DRI + RADV Vulkan)
+- runtime ที่ฝังอยู่: FFmpeg + libva + Mesa เฉพาะ AMD (radeonsi VA-API/DRI + RADV Vulkan) ตามเวอร์ชันใน `ffmpeg-build.conf` และ `mesa-build.conf` ของ repo build
 - มี Widevine CDM และแพตช์ความเป็นส่วนตัว/shields ภายในเครื่อง
 - UI ภาษาอังกฤษและฟอนต์/asset ของ TMB เก็บไว้ในแอป
 
@@ -51,7 +51,7 @@ build ทั้งหมดทำบน GitHub Actions เท่านั้น
 - `WidevineCdm/` เมื่อเตรียมไว้
 - `runtime/ffmpeg/` — `ffmpeg`, `ffprobe`, `ffplay`, `libav*`, `libsw*`, `libva`, headers/pkg-config และ manifest
 - `runtime/mesa/` — `radeonsi` VA-API/DRI, RADV Vulkan, EGL/GBM, drirc และ ICD JSON เฉพาะ AMD
-- runtime ทั้งสองส่วนดึงจาก release ของ [FFmpeg-Build](https://github.com/TM-Forge/FFmpeg-Build) และ [Mesa-Build](https://github.com/TM-Forge/Mesa-Build) ตอน build บน GitHub Actions
+- runtime ทั้งสองส่วนดึงจาก release ของ [FFmpeg-Build](https://github.com/TM-Forge/FFmpeg-Build) และ [Mesa-Build](https://github.com/TM-Forge/Mesa-Build) ตามเวอร์ชันใน `ffmpeg-build.conf` / `mesa-build.conf` ตอน build บน GitHub Actions
 - `libvulkan.so.1`
 - `install.sh` สำหรับติดตั้งไปที่ `~/TMWorks/tmb`
 
