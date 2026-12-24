@@ -418,9 +418,11 @@ OLD
         .value_or(GURL(""));
 NEW
     [<<'OLD', <<'NEW'],
+  return GetUrlOverride(is_command_line_switch_supported_)
       .value_or(GURL("https://enterprise-safebrowsing.googleapis.com/"
                      "safebrowsing/clientreport/realtime"));
 OLD
+  return GetUrlOverride(is_command_line_switch_supported_)
       .value_or(GURL(""));
 NEW
   ]],
