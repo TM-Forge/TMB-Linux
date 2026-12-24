@@ -25,9 +25,10 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 ## วิธีรัน
 
 ```bash
-./tmb https://example.com
-./tmb --open-url https://example.com
-./tmb-open-url https://example.com
+./install.sh          # ติดตั้งไปที่ ~/TMWorks/tmb และแทนที่ของเดิมถ้ามีอยู่แล้ว
+~/TMWorks/tmb/tmb https://example.com
+~/TMWorks/tmb/tmb --open-url https://example.com
+~/TMWorks/tmb/tmb-open-url https://example.com
 ```
 
 ตัว launcher ตั้งค่า `LD_LIBRARY_PATH`, `LIBVA_DRIVERS_PATH`, `LIBGL_DRIVERS_PATH`, `GBM_BACKENDS_PATH`, `VK_DRIVER_FILES` และ EGL vendor ให้ชี้ไปที่ `runtime/` เพื่อไม่ใช้แพ็กเกจ FFmpeg/libva/Mesa ของระบบ
@@ -50,6 +51,7 @@ build ทั้งหมดทำบน GitHub Actions เท่านั้น
 - `runtime/ffmpeg/` — `ffmpeg`, `ffprobe`, `ffplay`, `libav*`, `libsw*`, `libva`, headers/pkg-config และ manifest
 - `runtime/mesa/` — `radeonsi` VA-API/DRI, RADV Vulkan, EGL/GBM, drirc และ ICD JSON เฉพาะ AMD
 - `libvulkan.so.1`
+- `install.sh` สำหรับติดตั้งไปที่ `~/TMWorks/tmb`
 
 ## การตั้งค่า
 
