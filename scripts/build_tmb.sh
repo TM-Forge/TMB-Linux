@@ -148,7 +148,9 @@ use_siso = false
 is_debug = false
 symbol_level = 0
 blink_symbol_level = 0
-is_official_build = true
+# Avoid ThinLTO/official build overhead so Chrome fits the 6-hour CI limit.
+is_official_build = false
+use_thin_lto = false
 enable_extensions = true
 enable_extensions_core = true
 enable_printing = false

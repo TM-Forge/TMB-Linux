@@ -377,7 +377,7 @@ $edits = [
   ],
   [
     "components/security_interstitials/core/safe_browsing_loud_error_ui.cc",
-    "  std::string phishing_error = base::StringPrintf(\n      kReportPhishingErrorUrl,\n      base::EscapeQueryParamValue(request_url().spec(), true).c_str());\n  GURL phishing_error_url(phishing_error);\n  phishing_error_url =\n      google_util::AppendGoogleLocaleParam(phishing_error_url, app_locale());\n  if (always_open_in_new_tab) {\n    controller()->OpenUrlInNewForegroundTab(phishing_error_url);\n  } else {\n    controller()->OpenURL(should_open_links_in_new_tab(),\n                          phishing_error_url);\n  }",
+    "  std::string phishing_error = base::StringPrintf(\n      kReportPhishingErrorUrl,\n      base::EscapeQueryParamValue(request_url().spec(), true).c_str());\n  GURL phishing_error_url(phishing_error);\n  phishing_error_url =\n      google_util::AppendGoogleLocaleParam(phishing_error_url, app_locale());\n  if (always_open_in_new_tab) {\n    controller()->OpenUrlInNewForegroundTab(phishing_error_url);\n  } else {\n    controller()->OpenURL(should_open_links_in_new_tab(), phishing_error_url);\n  }",
     "  // TMB: the Google report-error endpoint is removed, so there is\n  // nothing to open. An empty format string cannot be passed to\n  // base::StringPrintf.\n  return;",
     "// TMB: the Google report-error endpoint is removed",
     ""

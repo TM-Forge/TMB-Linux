@@ -596,10 +596,13 @@ enable_cast_receiver = false
 #   enable_fieldtrial_testing_ Use `disable_fieldtrial_testing_config` instead.
 #
 # compiler / codegen
-is_official_build = true
+# Non-official release build: avoids ThinLTO bitcode generation and LTO
+# linking, which otherwise exceed the 6-hour GitHub Actions job limit.
+is_official_build = false
+use_thin_lto = false
 chrome_pgo_phase = 0
 is_cfi = false
-optimize_for_size = true
+optimize_for_size = false
 dcheck_always_on = false
 v8_dcheck_always_on = false
 enable_expensive_dchecks = false
