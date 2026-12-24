@@ -13,3 +13,6 @@ dist/
 
 # release/cache staging
 .tmos-cache/
+
+# local Fedora build staging
+.tmos-local/

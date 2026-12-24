@@ -65,6 +65,16 @@ build ทั้งหมดทำบน GitHub Actions เท่านั้น
 | `TMB_OUT` | `$TMB_SRC/out/TMB` | โฟลเดอร์ output ของ GN |
 | `TMB_DIST` | `$TMOS_APP_WORK_ROOT/TMB/browser` | โฟลเดอร์ stage ของเบราว์เซอร์ |
 
+## build ในเครื่อง (Fedora)
+
+ بعد clone repo นี้มา สามารถรัน:
+
+```bash
+./local-build-release.sh
+```
+
+สคริปต์จะติดตั้ง dependency ที่ต้องใช้ผ่าน `dnf` (Fedora เท่านั้น) แล้ว build แอป จากนั้นจะถาม GitHub token เพื่อสร้าง/อัปเดต release และอัปโหลด asset ขึ้น `TM-Forge` ให้อัตโนมัติ
+
 ## repo ที่เกี่ยวข้อง
 
 - [TMA-Linux](https://github.com/TM-Forge/TMA-Linux)
