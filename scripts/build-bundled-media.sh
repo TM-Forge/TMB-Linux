@@ -20,7 +20,8 @@ LIBVA_COMMIT="${TMOS_LIBVA_COMMIT:-710eb465c6277ee2cac3e6948767b01eebe7e77a}"
 log() { printf 'build-bundled-media: %s\n' "$*" >&2; }
 die() { printf 'build-bundled-media: %s\n' "$*" >&2; exit 1; }
 
-for tool in git make cc c++ meson ninja pkg-config; do
+NINJA_BIN="${NINJA:-ninja}"
+for tool in git make cc c++ meson "$NINJA_BIN" pkg-config; do
   command -v "$tool" >/dev/null || die "required build tool missing: $tool"
 done
 mkdir -p "$ROOT"
@@ -47,7 +48,7 @@ meson setup "$LIBVA_BUILD" "$LIBVA_SRC" \
   --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
   -Ddisable_drm=false -Dwith_x11=no -Dwith_glx=no -Dwith_wayland=no -Dwith_win32=no \
   -Denable_docs=false
-ninja -C "$LIBVA_BUILD" -j"$JOBS"
+"$NINJA_BIN" -C "$LIBVA_BUILD" -j"$JOBS"
 DESTDIR="$LIBVA_STAGE" meson install -C "$LIBVA_BUILD"
 LIBVA_PAYLOAD="$ROOT/libva-payload-$LIBVA_VERSION"
 rm -rf -- "$LIBVA_PAYLOAD"
@@ -123,7 +124,7 @@ fi
 meson setup "$MESA_BUILD" "$MESA_SRC" \
   --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
   "${MESA_OPTIONS[@]}"
-ninja -C "$MESA_BUILD" -j"$JOBS"
+"$NINJA_BIN" -C "$MESA_BUILD" -j"$JOBS"
 DESTDIR="$MESA_STAGE" meson install -C "$MESA_BUILD"
 printf 'tag=%s\ncommit=%s\n' "$MESA_TAG" "$MESA_COMMIT" >"$ROOT/configuration.txt"
 

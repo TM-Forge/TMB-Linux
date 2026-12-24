@@ -55,7 +55,6 @@ jobs:
       - name: Prepare depot_tools
         run: |
           git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS"
-          echo "$DEPOT_TOOLS" >> "$GITHUB_PATH"
 
       - name: Build embedded FFmpeg + libva + AMD-only Mesa runtime
         env:
