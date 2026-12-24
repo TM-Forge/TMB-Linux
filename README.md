@@ -1,28 +1,28 @@
-# TMB-Linux — Time Mini Browser
+# TMB-Linux — Time Mini Browser สำหรับ Linux
 
-Standalone Chromium browser for TMOS Linux with bundled H.264/VA-API media support.
+เบราว์เซอร์ Chromium เต็มรูปแบบสำหรับ Linux พร้อม H.264/VA-API ที่ฝังในแอป
 
-## Overview
+## ภาพรวม
 
-TMB is the full `//chrome` browser of the TMOS-Ecosystem. It builds on GitHub Actions and publishes a release archive containing the browser, Widevine CDM when available, and the embedded FFmpeg + libva + AMD-only Mesa runtime. Other apps can fetch the TMB-Linux release for its media runtime instead of rebuilding it.
+TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMOS Ecosystem สำหรับ Linux เท่านั้น build บน GitHub Actions และปล่อย release ที่มีตัวเบราว์เซอร์ Widevine CDM เมื่อมี และ runtime ของ FFmpeg + libva + Mesa AMD-only ฝังอยู่ แอปอื่นสามารถดึง release ของ TMB-Linux ไปใช้ runtime สื่อได้โดยไม่ต้อง build ใหม่
 
-## Features
+## ฟีเจอร์
 
-- Full tabbed Chromium browser with TMB branding and UI.
-- URL handoff from other apps and desktop files: `tmb URL`, `tmb --open-url URL`, `tmb-open-url URL`, desktop `%U`.
-- Chromium built with its own static FFmpeg: `media_use_ffmpeg = true`, `ffmpeg_branding = "Chrome"`, `proprietary_codecs = true` for embedded H.264/AAC.
-- Embedded runtime: FFmpeg `n9.1`, libva `2.24.1`, AMD-only Mesa `26.3.2` (radeonsi VA-API/DRI + RADV Vulkan).
-- Bundled Widevine CDM and local privacy/shields patches.
-- English UI, TMB assets/fonts kept private to the app.
+- เบราว์เซอร์ Chromium แบบมีแท็บพร้อมแบรนด์ TMB และ UI ของ TMB
+- เปิด URL จากแอปอื่นและไฟล์ desktop: `tmb URL`, `tmb --open-url URL`, `tmb-open-url URL`, desktop `%U`
+- Chromium build ด้วย FFmpeg ภายในตัวเอง: `media_use_ffmpeg = true`, `ffmpeg_branding = "Chrome"`, `proprietary_codecs = true` สำหรับ H.264/AAC
+- runtime ที่ฝังอยู่: FFmpeg `n9.1`, libva `2.24.1`, Mesa `26.3.2` เฉพาะ AMD (radeonsi VA-API/DRI + RADV Vulkan)
+- มี Widevine CDM และแพตช์ความเป็นส่วนตัว/shields ภายในเครื่อง
+- UI ภาษาอังกฤษและฟอนต์/asset ของ TMB เก็บไว้ในแอป
 
-## Requirements
+## ความต้องการ
 
-- Linux x86_64 with a Wayland session.
-- GitHub Actions runner for builds (`ubuntu-24.04`).
-- Node.js 18+ for packaging metadata scripts.
-- AMD GPU with VA-API for hardware H.264; software fallback uses embedded Chromium FFmpeg.
+- Linux x86_64 ที่มี Wayland session
+- GitHub Actions runner `ubuntu-24.04` สำหรับ build
+- Node.js 18+ สำหรับสคริปต์แพ็กเกจ
+- GPU AMD ที่รองรับ VA-API สำหรับ H.264 แบบฮาร์ดแวร์ และ fallback ด้วย FFmpeg ภายใน Chromium
 
-## Run
+## วิธีรัน
 
 ```bash
 ./tmb https://example.com
@@ -30,46 +30,47 @@ TMB is the full `//chrome` browser of the TMOS-Ecosystem. It builds on GitHub Ac
 ./tmb-open-url https://example.com
 ```
 
-The launcher sets `LD_LIBRARY_PATH`, `LIBVA_DRIVERS_PATH`, `LIBGL_DRIVERS_PATH`, `GBM_BACKENDS_PATH`, `VK_DRIVER_FILES` and EGL vendor paths to `runtime/` so the browser does not use system FFmpeg/libva/Mesa packages.
+ตัว launcher ตั้งค่า `LD_LIBRARY_PATH`, `LIBVA_DRIVERS_PATH`, `LIBGL_DRIVERS_PATH`, `GBM_BACKENDS_PATH`, `VK_DRIVER_FILES` และ EGL vendor ให้ชี้ไปที่ `runtime/` เพื่อไม่ใช้แพ็กเกจ FFmpeg/libva/Mesa ของระบบ
 
-## Build on GitHub
+## build บน GitHub
 
-All release builds run in GitHub Actions; no local Chromium/media build is required for dependent apps.
+build ทั้งหมดทำบน GitHub Actions เท่านั้น
 
-- Repository: `https://github.com/TMOS-Ecosystem/TMB-Linux`
-- Workflow: `.github/workflows/build-release.yml`
-- Trigger: `workflow_dispatch` or a `v*` tag push.
-- Output asset: `tmb-linux-<version>.tar.gz` (+ `.sha256`).
+- repository: `https://github.com/TM-Gamine/TMB-Linux`
+- workflow: `.github/workflows/build-release.yml`
+- trigger: `workflow_dispatch` หรือ push tag `v*`
+- asset ที่ได้: `tmb-linux-<version>.tar.gz` พร้อม `.sha256`
 
-## Release assets
+## asset ของ release
 
-`tmb-linux-<version>.tar.gz` contains a top-level `tmb-<version>/` directory with:
+`tmb-linux-<version>.tar.gz` มีโฟลเดอร์ `tmb-<version>/` อยู่ด้านบน ภายในประกอบด้วย:
 
-- `tmb`, `tmb-bin`, `TMB.desktop`, `tmb.svg`, `icudtl.dat`, resources and locales
-- `WidevineCdm/` when prepared
-- `runtime/ffmpeg/` — `ffmpeg`, `ffprobe`, `ffplay`, `libav*`, `libsw*`, `libva`, headers/pkg-config and manifest
-- `runtime/mesa/` — AMD-only `radeonsi` VA-API/DRI, RADV Vulkan, EGL/GBM, drirc and ICD JSON
+- `tmb`, `tmb-bin`, `TMB.desktop`, `tmb.svg`, `icudtl.dat`, resources และ locales
+- `WidevineCdm/` เมื่อเตรียมไว้
+- `runtime/ffmpeg/` — `ffmpeg`, `ffprobe`, `ffplay`, `libav*`, `libsw*`, `libva`, headers/pkg-config และ manifest
+- `runtime/mesa/` — `radeonsi` VA-API/DRI, RADV Vulkan, EGL/GBM, drirc และ ICD JSON เฉพาะ AMD
 - `libvulkan.so.1`
 
-## Configuration
+## การตั้งค่า
 
-`tmb.conf` defines the browser identity and startup defaults. The launcher also honors `TMB_SRC`, `TMB_OUT` and `TMOS_APP_WORK_ROOT` during GitHub builds.
+`tmb.conf` กำหนด identity และค่าเริ่มต้นของเบราว์เซอร์ ตัว launcher รองรับ `TMB_SRC`, `TMB_OUT` และ `TMOS_APP_WORK_ROOT` ระหว่าง build บน GitHub
 
-| Variable | Default | Description |
+| ตัวแปร | ค่าเริ่มต้น | คำอธิบาย |
 |---|---|---|
-| `TMB_SRC` | `$HOME/chromium-tmb/src` | TMB Chromium checkout path. |
-| `TMB_OUT` | `$TMB_SRC/out/TMB` | GN output directory. |
-| `TMB_DIST` | `$TMOS_APP_WORK_ROOT/TMB/browser` | Staged browser output directory. |
-| `TMOS_MEDIA_RUNTIME_SOURCE` | unset | Prebuilt `runtime/` directory supplied by the workflow. |
+| `TMB_SRC` | `$HOME/chromium-tmb/src` | ตำแหน่ง checkout Chromium ของ TMB |
+| `TMB_OUT` | `$TMB_SRC/out/TMB` | โฟลเดอร์ output ของ GN |
+| `TMB_DIST` | `$TMOS_APP_WORK_ROOT/TMB/browser` | โฟลเดอร์ stage ของเบราว์เซอร์ |
+| `TMOS_MEDIA_RUNTIME_SOURCE` | ไม่ได้ตั้ง | โฟลเดอร์ `runtime/` ที่ workflow สร้างไว้ |
 
-## Related repositories
+## repo ที่เกี่ยวข้อง
 
-- [TMA-Linux](https://github.com/TMOS-Ecosystem/TMA-Linux)
-- [TMG-Linux](https://github.com/TMOS-Ecosystem/TMG-Linux)
-- [TML-Linux](https://github.com/TMOS-Ecosystem/TML-Linux)
-- [TMS-Linux](https://github.com/TMOS-Ecosystem/TMS-Linux)
-- [TMSystem](https://github.com/TMOS-Ecosystem/TMSystem)
+- [TMA-Linux](https://github.com/TM-Gamine/TMA-Linux)
+- [TMA-Windows](https://github.com/TM-Gamine/TMA-Windows)
+- [TMG-Linux](https://github.com/TM-Gamine/TMG-Linux)
+- [TML-Linux](https://github.com/TM-Gamine/TML-Linux)
+- [TMS-Linux](https://github.com/TM-Gamine/TMS-Linux)
+- [TMSystem](https://github.com/TM-Gamine/TMSystem)
 
-## License
+## สัญญาอนุญาต
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later ดูรายละเอียดได้ที่ [LICENSE](LICENSE)

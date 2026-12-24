@@ -16,14 +16,14 @@ jobs:
     env:
       TMOS_CLI_SESSION: '1'
       TMOS_SOURCE_ROOT: ${{ github.workspace }}
-      TMOS_DATA_ROOT: ${{ runner.temp }}/TMOS-data
-      TMOS_APP_WORK_ROOT: ${{ runner.temp }}/TMOS-data/work/apps
-      TMOS_APP_OUTPUT_ROOT: ${{ runner.temp }}/TMOS-data/output/apps
+      TMOS_DATA_ROOT: ${{ github.workspace }}/.tmos-ci/TMOS-data
+      TMOS_APP_WORK_ROOT: ${{ github.workspace }}/.tmos-ci/TMOS-data/work/apps
+      TMOS_APP_OUTPUT_ROOT: ${{ github.workspace }}/.tmos-ci/TMOS-data/output/apps
       TMB_SRC: ${{ github.workspace }}/chromium-tmb/src
       TMB_OUT: ${{ github.workspace }}/chromium-tmb/src/out/TMB
-      TMB_DIST: ${{ runner.temp }}/TMOS-data/work/apps/TMB/browser
+      TMB_DIST: ${{ github.workspace }}/.tmos-ci/TMOS-data/work/apps/TMB/browser
       DEPOT_TOOLS: ${{ github.workspace }}/depot_tools
-      TMOS_MEDIA_RUNTIME_SOURCE: ${{ runner.temp }}/media-runtime
+      TMOS_MEDIA_RUNTIME_SOURCE: ${{ github.workspace }}/.tmos-ci/media-runtime
     steps:
       - name: Checkout TMB-Linux
         uses: actions/checkout@v4

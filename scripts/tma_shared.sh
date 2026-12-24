@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared TMA runtime discovery and GitHub-release fetching for TMG/TML/TMS.
 #
-# One TMA build is produced by TMOS-Ecosystem/TMA-Linux on GitHub Actions and
+# One TMA build is produced by TM-Gamine/TMA-Linux on GitHub Actions and
 # published as a release asset. Local development can still point TMA_BIN or
 # TMOS_APP_WORK_ROOT at a staged build; otherwise the app fetches the release
 # itself so it never needs to build Chromium locally.
@@ -107,7 +107,7 @@ tma_shared_ensure() {
     return 0
   fi
   if [[ -z ${TMA_DISABLE_RELEASE_FETCH:-} ]]; then
-    printf 'Shared TMA runtime not present; fetching TMOS-Ecosystem/TMA-Linux release...\n' >&2
+    printf 'Shared TMA runtime not present; fetching TM-Gamine/TMA-Linux release...\n' >&2
     tma_shared_fetch_release "$repo_root" >&2 || true
     if bin="$(tma_shared_bin "$repo_root")"; then
       printf '%s\n' "$bin"
