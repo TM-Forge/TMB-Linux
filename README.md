@@ -37,7 +37,7 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 
 build ทั้งหมดทำบน GitHub Actions เท่านั้น
 
-- repository: `https://github.com/TM-Gamine/TMB-Linux`
+- repository: `https://github.com/TM-Forge/TMB-Linux`
 - workflow: `.github/workflows/build-release.yml`
 - trigger: `workflow_dispatch` หรือ push tag `v*`
 - asset ที่ได้: `tmb-linux-<version>.tar.gz` พร้อม `.sha256`
@@ -66,12 +66,12 @@ build ทั้งหมดทำบน GitHub Actions เท่านั้น
 
 ## repo ที่เกี่ยวข้อง
 
-- [TMA-Linux](https://github.com/TM-Gamine/TMA-Linux)
-- [TMA-Windows](https://github.com/TM-Gamine/TMA-Windows)
-- [TMG-Linux](https://github.com/TM-Gamine/TMG-Linux)
-- [TML-Linux](https://github.com/TM-Gamine/TML-Linux)
-- [TMS-Linux](https://github.com/TM-Gamine/TMS-Linux)
-- [TMSystem](https://github.com/TM-Gamine/TMSystem)
+- [TMA-Linux](https://github.com/TM-Forge/TMA-Linux)
+- [TMA-Windows](https://github.com/TM-Forge/TMA-Windows)
+- [TMG-Linux](https://github.com/TM-Forge/TMG-Linux)
+- [TML-Linux](https://github.com/TM-Forge/TML-Linux)
+- [TMS-Linux](https://github.com/TM-Forge/TMS-Linux)
+- [TMSystem](https://github.com/TM-Forge/TMSystem)
 
 ## สัญญาอนุญาต
 

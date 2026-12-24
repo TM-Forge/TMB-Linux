@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Download a release asset from a TM-Gamine GitHub repository.
+# Download a release asset from a TM-Forge GitHub repository.
 #
 # Usage:
 #   fetch_github_release.sh REPO ASSET_PATTERN OUTPUT_FILE [TAG]
 #
-# REPO may be "TMA-Linux" (resolved under TM-Gamine) or "owner/repo".
+# REPO may be "TMA-Linux" (resolved under TM-Forge) or "owner/repo".
 # TAG defaults to "latest"; set GITHUB_TOKEN/GH_TOKEN for authenticated API
 # calls and private repositories. Public release assets need no token.
 set -euo pipefail
@@ -20,7 +20,7 @@ command -v sha256sum >/dev/null || die 'sha256sum is required'
 
 case "$REPO" in
   */*) slug="$REPO" ;;
-  *) slug="TM-Gamine/$REPO" ;;
+  *) slug="TM-Forge/$REPO" ;;
 esac
 
 if [[ "$TAG" == "latest" ]]; then
@@ -30,7 +30,7 @@ else
 fi
 
 token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
-headers=(-H 'Accept: application/vnd.github+json' -H 'User-Agent: TM-Gamine-release-fetch')
+headers=(-H 'Accept: application/vnd.github+json' -H 'User-Agent: TM-Forge-release-fetch')
 [[ -z "$token" ]] || headers+=(-H "Authorization: Bearer $token")
 
 json="$(curl -fsSL --retry 3 --retry-delay 2 "${headers[@]}" "$api")" ||
@@ -62,12 +62,12 @@ tmp="$(mktemp "${OUT}.download.XXXXXX")"
 tmp_sha=""
 cleanup() { rm -f -- "$tmp" ${tmp_sha:+"$tmp_sha"}; }
 trap cleanup EXIT
-curl -fsSL --retry 3 --retry-delay 2 -H "User-Agent: TM-Gamine-release-fetch" \
+curl -fsSL --retry 3 --retry-delay 2 -H "User-Agent: TM-Forge-release-fetch" \
   -o "$tmp" "$asset_url" || die "download failed: $asset_url"
 
 if [[ -n "$sha_url" ]]; then
   tmp_sha="${tmp}.sha256"
-  curl -fsSL --retry 3 --retry-delay 2 -H "User-Agent: TM-Gamine-release-fetch" \
+  curl -fsSL --retry 3 --retry-delay 2 -H "User-Agent: TM-Forge-release-fetch" \
     -o "$tmp_sha" "$sha_url" || die "checksum download failed: $sha_url"
   expected="$( awk 'NR==1 {print $1}' "$tmp_sha" )"
   actual="$(sha256sum "$tmp" | awk '{print $1}')"

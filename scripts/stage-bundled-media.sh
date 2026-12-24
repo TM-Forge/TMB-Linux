@@ -14,7 +14,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd -- "$ROOT/../.." && pwd)"
 die() { printf 'stage-bundled-media: %s\n' "$*" >&2; exit 1; }
 
-# A prebuilt runtime can come from another TM-Gamine release (for example
+# A prebuilt runtime can come from another TM-Forge release (for example
 # the runtime embedded in TMB-Linux). Validate and copy it verbatim.
 if [[ -n ${TMOS_MEDIA_RUNTIME_SOURCE:-} ]]; then
   [[ -d $TMOS_MEDIA_RUNTIME_SOURCE ]] ||
