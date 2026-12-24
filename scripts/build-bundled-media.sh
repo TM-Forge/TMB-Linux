@@ -204,5 +204,5 @@ export TMOS_FFMPEG_BIN_DIR="$FFMPEG_PAYLOAD/usr/bin"
 export TMOS_LIBVA_LIB_DIR="$LIBVA_PAYLOAD/usr/lib64"
 export TMOS_MESA_STAGE="$MESA_STAGE/usr"
 export TMOS_MESA_TAG="$MESA_TAG"
-"$SCRIPT_DIR/stage-bundled-media.sh" "$OUT"
+env -u TMOS_MEDIA_RUNTIME_SOURCE "$SCRIPT_DIR/stage-bundled-media.sh" "$OUT"
 printf 'Built bundled media runtime: %s\n' "$OUT" >&2
