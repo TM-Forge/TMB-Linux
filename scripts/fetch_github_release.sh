@@ -37,7 +37,8 @@ json="$(curl -fsSL --retry 3 --retry-delay 2 "${headers[@]}" "$api")" ||
   die "cannot read release metadata for $slug ($TAG)"
 
 mapfile -t urls < <(printf '%s\n' "$json" |
-  sed -nE 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p')
+  grep -oE '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]+"' |
+  sed -E 's/.*"([^"]+)"$/\1/')
 ((${#urls[@]})) || die "release $slug ($TAG) has no downloadable assets"
 
 asset_url=""

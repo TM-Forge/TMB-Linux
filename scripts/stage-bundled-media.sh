@@ -361,9 +361,13 @@ gallium="$(find "$OUT/mesa/lib64" -maxdepth 1 -type f -name 'libgallium-*.so' -p
 [[ -n $gallium ]] || die 'AMD Mesa stage is missing libgallium'
 mesa_version="${gallium##*/libgallium-}"
 mesa_version="${mesa_version%.so}"
-mesa_config="$(cd -- "${MESA_USR%/usr}/.." && pwd)/configuration.txt"
+mesa_pkg_root="$(cd -- "${MESA_USR%/usr}" && pwd)"
+mesa_config=""
+for candidate in "$mesa_pkg_root/configuration.txt" "$mesa_pkg_root/../configuration.txt"; do
+  if [[ -s $candidate ]]; then mesa_config="$candidate"; break; fi
+done
 mesa_commit=""
-if [[ -s $mesa_config ]]; then
+if [[ -n $mesa_config ]]; then
   [[ -n $MESA_TAG ]] || MESA_TAG="$(sed -nE 's/^tag=([^[:space:]]+)$/\1/p' "$mesa_config" | head -n1)"
   mesa_commit="$(sed -nE 's/^commit=([0-9a-f]{40})$/\1/p' "$mesa_config" | head -n1)"
 fi
