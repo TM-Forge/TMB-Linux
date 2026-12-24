@@ -1,0 +1,103 @@
+name: Build and Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      TMOS_CLI_SESSION: '1'
+      TMOS_SOURCE_ROOT: ${{ github.workspace }}
+      TMOS_DATA_ROOT: ${{ runner.temp }}/TMOS-data
+      TMOS_APP_WORK_ROOT: ${{ runner.temp }}/TMOS-data/work/apps
+      TMOS_APP_OUTPUT_ROOT: ${{ runner.temp }}/TMOS-data/output/apps
+      TMB_SRC: ${{ github.workspace }}/chromium-tmb/src
+      TMB_OUT: ${{ github.workspace }}/chromium-tmb/src/out/TMB
+      TMB_DIST: ${{ runner.temp }}/TMOS-data/work/apps/TMB/browser
+      DEPOT_TOOLS: ${{ github.workspace }}/depot_tools
+      TMOS_MEDIA_RUNTIME_SOURCE: ${{ runner.temp }}/media-runtime
+    steps:
+      - name: Checkout TMB-Linux
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          swap-storage: true
+
+      - name: Install build tools and media dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git curl ca-certificates python3 python3-pip lsb-release xz-utils \
+            binutils librsvg2-bin pkg-config ninja-build build-essential meson nasm \
+            libssl-dev libdrm-dev libva-dev libsdl2-dev libfreetype-dev \
+            libharfbuzz-dev zlib1g-dev libmp3lame-dev \
+            libwayland-dev wayland-protocols libx11-dev libxext-dev libxfixes-dev \
+            libxrandr-dev libxxf86vm-dev libxcb1-dev libxcb-dri3-dev libxshmfence-dev \
+            libxkbcommon-dev libzstd-dev libexpat1-dev libelf-dev libunwind-dev \
+            llvm-dev libclang-dev libvulkan-dev vulkan-headers spirv-tools \
+            libspirv-tools-dev libglvnd-dev bison flex
+
+      - name: Prepare depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS"
+          echo "$DEPOT_TOOLS" >> "$GITHUB_PATH"
+
+      - name: Build embedded FFmpeg + libva + AMD-only Mesa runtime
+        run: |
+          chmod +x scripts/*.sh scripts/*.cjs scripts/*.awk
+          scripts/build-bundled-media.sh "$TMOS_MEDIA_RUNTIME_SOURCE"
+
+      - name: Setup TMB Chromium source
+        run: |
+          export PATH="$DEPOT_TOOLS:$PATH"
+          TMB_SRC="$TMB_SRC" scripts/setup_tmb.sh
+
+      - name: Build TMB browser
+        run: |
+          export PATH="$DEPOT_TOOLS:$PATH"
+          scripts/build_tmb.sh --jobs 4
+
+      - name: Package TMB browser with embedded runtime
+        run: |
+          export PATH="$DEPOT_TOOLS:$PATH"
+          scripts/package_tmb.sh
+          ./pack.sh browser
+
+      - name: Package release asset
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < APP_VERSION)"
+          SRC="$TMOS_APP_OUTPUT_ROOT/TMB/browser/tmb-$VERSION.tar.gz"
+          [[ -s "$SRC" ]] || { echo "TMB package missing: $SRC" >&2; exit 1; }
+          cp "$SRC" "tmb-linux-$VERSION.tar.gz"
+          sha256sum "tmb-linux-$VERSION.tar.gz" > "tmb-linux-$VERSION.tar.gz.sha256"
+          {
+            echo "TMB_VERSION=$VERSION"
+            echo "RELEASE_TAG=v$VERSION"
+          } >> "$GITHUB_ENV"
+          ls -lh "tmb-linux-$VERSION.tar.gz"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: TMB-Linux ${{ env.TMB_VERSION }}
+          generate_release_notes: true
+          files: |
+            tmb-linux-${{ env.TMB_VERSION }}.tar.gz
+            tmb-linux-${{ env.TMB_VERSION }}.tar.gz.sha256

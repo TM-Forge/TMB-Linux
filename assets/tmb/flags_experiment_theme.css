@@ -1,0 +1,41 @@
+/* TMB flag experiment controls. */
+:host(:not([hidden])) {
+  font-family: 'Kanit', sans-serif;
+}
+
+.experiment:not([hidden]) {
+  padding: 12px;
+  box-sizing: border-box;
+  border-bottom: 1px solid #585960;
+}
+
+.experiment-name:not([hidden]) {
+  color: #eeeef0;
+}
+
+select,
+input,
+button {
+  border: 1px solid #73757d;
+  border-radius: 0;
+  background: #202126;
+  color: #eeeef0;
+  font: inherit;
+}
+
+select:focus-visible,
+input:focus-visible,
+button:focus-visible {
+  outline: 1px solid #ff7818;
+  outline-offset: 1px;
+}
+
+a {
+  color: #ff7818;
+}
+
+/* Experiment identifiers are rendered in the TMOS mono family. */
+code,
+pre {
+  font-family: 'JetBrains Mono', monospace !important;
+}

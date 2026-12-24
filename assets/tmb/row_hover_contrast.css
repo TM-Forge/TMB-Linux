@@ -1,0 +1,15 @@
+/* TMB contrasting foregrounds on orange actionable rows. */
+:host(:not([no-hover], [effectively-disabled_]):is(:hover, :active)) {
+  background-color: #ff7818;
+  color: #18191c;
+  --cr-primary-text-color: #18191c;
+  --cr-secondary-text-color: #292a2e;
+  --cr-link-color: #18191c;
+  --cr-link-row-start-icon-color: #18191c;
+  --color-button-foreground: #18191c;
+}
+
+:host(:not([no-hover], [effectively-disabled_]):is(:hover, :active)) cr-icon-button {
+  --cr-icon-button-fill-color: #18191c;
+  --cr-icon-button-stroke-color: #18191c;
+}

@@ -1,0 +1,15 @@
+/* TMB button foregrounds and backgrounds change together. */
+:host(:not([disabled]):is(:hover, :active)) {
+  background: #ff7818;
+  color: #18191c;
+  --cr-button-background-color: #ff7818;
+  --cr-button-text-color: #18191c;
+  --cr-hover-background-color: transparent;
+  --cr-hover-on-prominent-background-color: transparent;
+}
+
+:host(:not([disabled]):active) {
+  background: #d86110;
+  --cr-button-background-color: #d86110;
+}
+

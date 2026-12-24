@@ -1,0 +1,9 @@
+! TMB site adapters authored for the built-in content filter.
+youtube.com##ytd-ad-slot-renderer
+youtube.com##ytd-display-ad-renderer
+youtube.com##ytd-promoted-sparkles-web-renderer
+youtube.com##ytd-in-feed-ad-layout-renderer
+youtube.com###player-ads
+youtube.com###masthead-ad
+youtube.com##.ytp-ad-overlay-container
+open.spotify.com###leaderboard-ad-element

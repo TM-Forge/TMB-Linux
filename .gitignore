@@ -1,0 +1,15 @@
+# OS / editor
+.DS_Store
+*.swp
+*~
+
+# local staging: scripts/package_tma.sh lands the stripped, shippable copy
+# here. The Chromium build tree itself lives in $CHROMIUM_SRC/out, not here.
+build/
+/browser/
+out/
+dist/
+*.tar.xz
+
+# release/cache staging
+.tmos-cache/

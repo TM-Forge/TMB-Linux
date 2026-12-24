@@ -1,0 +1,89 @@
+/* TMB flags page theme. */
+:host(:not([hidden])) {
+  color-scheme: dark;
+  background: #18191c;
+  color: #eeeef0;
+  font-family: 'Kanit', sans-serif;
+  --primary-color: #eeeef0;
+  --secondary-color: #c8c8ce;
+  --interactive-color: #ff7818;
+  --link-color: #ff7818;
+  --warning-color: #ffb277;
+  --focus-shadow-color: #ff7818;
+  --input-background: #202126;
+  --separator-color: #585960;
+  --shadow-color: transparent;
+  --cr-link-color: #ff7818;
+  --cr-focus-outline-color: #ff7818;
+  --cr-checked-color: #ff7818;
+  --cr-tabs-selection-bar-color: #ff7818;
+  --cr-tabs-selected-color: #ff7818;
+  --cr-button-text-color: #ff7818;
+  --cr-button-background-color: #202126;
+  --cr-button-border-color: #73757d;
+  --google-blue-300: #ffb277;
+  --google-blue-400: #ff963f;
+  --google-blue-500: #ff7818;
+  --google-blue-600: #ff7818;
+  --google-blue-700: #ff7818;
+}
+
+#header:not([hidden]),
+#needs-restart:not([hidden]) {
+  background: #292b31;
+  box-shadow: none;
+}
+
+#body-container,
+#flagsTemplate {
+  background: #18191c;
+}
+
+#header:not([hidden]) {
+  border-bottom: 1px solid #585960;
+}
+
+#needs-restart:not([hidden]) {
+  border-top: 1px solid #585960;
+}
+
+input,
+button,
+cr-button,
+cr-icon-button,
+cr-tabs {
+  border-radius: 0;
+}
+
+input {
+  background: #202126;
+  color: #eeeef0;
+  font: inherit;
+}
+
+input::placeholder {
+  color: #c8c8ce;
+}
+
+cr-button:hover,
+cr-button:focus-visible {
+  --cr-button-background-color: #ff7818;
+  --cr-button-text-color: #18191c;
+}
+
+.action-button {
+  --cr-button-background-color: #ff7818;
+  --cr-button-text-color: #18191c;
+}
+
+* {
+  scrollbar-color: #92959e #202126;
+}
+
+/* Code and fixed-width values use the single TMOS mono family. */
+code,
+pre,
+kbd,
+samp {
+  font-family: 'JetBrains Mono', monospace !important;
+}

@@ -1,0 +1,75 @@
+<!-- TMB dedicated settings pages. -->
+<style>
+  .tmb-custom-page { position: relative !important; box-sizing: border-box; max-width: 860px; margin: 20px auto 40px; padding: 24px 24px 32px; color: var(--cr-primary-text-color, #eeeef0); background: var(--cr-card-background-color, #202124); border: 1px solid var(--cr-separator-color, #585960); border-radius: 8px; max-height: calc(100vh - 120px); overflow-y: auto; scrollbar-gutter: stable; }
+  .tmb-custom-page h1 { margin: 0 0 20px; font-size: 22px; font-weight: 500; }
+  .tmb-custom-page p { color: var(--cr-secondary-text-color, #c8c8ce); line-height: 1.6; }
+  .tmb-custom-page ul { padding: 0; list-style: none; }
+  .tmb-custom-page li { margin: 12px 0; color: var(--cr-secondary-text-color, #c8c8ce); }
+  .tmb-custom-page .tmb-setting-table { width: 100%; margin-top: 20px; border-collapse: collapse; text-align: left; }
+  .tmb-custom-page .tmb-setting-table th, .tmb-custom-page .tmb-setting-table td { padding: 14px 12px; border-top: 1px solid var(--cr-separator-color, #45464d); vertical-align: top; }
+  .tmb-custom-page .tmb-setting-table th { color: var(--cr-primary-text-color, #eeeef0); font-weight: 500; }
+  .tmb-custom-page .tmb-setting-table td { color: var(--cr-secondary-text-color, #c8c8ce); }
+  .tmb-custom-page .tmb-locked-badge { display: inline-block; margin-left: 8px; padding: 2px 7px; color: #f4c28d; border: 1px solid #76512f; border-radius: 10px; font-size: 12px; }
+  .tmb-custom-page a { color: var(--cr-link-color, #ff7818); }
+  .tmb-custom-page a:focus-visible { outline: 1px solid var(--cr-link-color, #ff7818); outline-offset: 3px; }
+  /* tmb://settings/tmbPages shares the Settings surface. */
+  #tmbPages { background: var(--cr-card-background-color, #202124); border-color: var(--cr-separator-color, #585960); }
+  #tmbPortForm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 660px; margin-top: 16px; }
+  #tmbPortForm select, #tmbPortForm input { box-sizing: border-box; min-height: 36px; padding: 0 10px; color: var(--cr-primary-text-color, #eeeef0); background: var(--cr-input-background-color, #292a30); border: 1px solid var(--cr-separator-color, #585960); }
+  #tmbPortForm select { width: 92px; }
+  #tmbPortForm input#tmbPortHost { flex: 1 1 220px; min-width: 160px; }
+  #tmbPortForm input#tmbPortNumber { width: 96px; }
+  #tmbPortForm button, #tmbPortExceptions button { color: var(--cr-primary-text-color, #eeeef0); background: var(--cr-button-background-color, #303137); border: 1px solid var(--cr-separator-color, #777982); padding: 8px 14px; cursor: pointer; }
+  #tmbPortForm button { min-height: 36px; }
+  #tmbPortExceptions { margin: 12px 0 8px; }
+  #tmbPortExceptions li { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0; overflow-wrap: anywhere; }
+  #tmbPortStatus { min-height: 18px; margin: 8px 0 0; font-size: 13px; }
+  cr-view-manager[show-all] > .tmb-custom-page { display: none !important; }
+</style>
+<div slot="view" id="tmbPages" class="tmb-custom-page">
+  <h1>TMB pages — tmb://</h1>
+  <ul>
+    <li><a href="tmb://settings/">tmb://settings/</a> — Settings</li>
+    <li><a href="tmb://flags/">tmb://flags/</a> — Experimental features</li>
+    <li><a href="tmb://gpu/">tmb://gpu/</a> — Graphics information</li>
+    <li><a href="tmb://downloads/">tmb://downloads/</a> — Downloads</li>
+    <li><a href="tmb://history/">tmb://history/</a> — Browsing history</li>
+    <li><a href="tmb://newtab/">tmb://newtab/</a> — Blank new tab</li>
+    <li><a href="/lockedSettings">Locked settings</a> — Values enforced by TMB</li>
+  </ul>
+</div>
+<div slot="view" id="tmbLockedSettings" class="tmb-custom-page">
+  <h1>Locked settings</h1>
+  <p>These values are enforced by TMB and cannot be changed from browser settings.</p>
+  <table class="tmb-setting-table">
+    <thead><tr><th scope="col">Setting</th><th scope="col">Enforced value</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Secure DNS <span class="tmb-locked-badge">Locked</span></th><td>Encrypted DNS over HTTPS (DoH) to Cloudflare — <code>https://1.1.1.1/dns-query</code>. Plaintext DNS fallback is disabled.</td></tr>
+      <tr><th scope="row">Network access <span class="tmb-locked-badge">Locked</span></th><td>HTTPS on port 443 only. Every other scheme, host and port — including localhost — must be added under <a href="/allowedPorts">Allowed URL</a>.</td></tr>
+      <tr><th scope="row">Proxy <span class="tmb-locked-badge">Locked</span></th><td>Direct connection. TMB does not read desktop proxy settings or use a browser proxy.</td></tr>
+      <tr><th scope="row">Third-party cookies <span class="tmb-locked-badge">Locked</span></th><td>Blocked. First-party cookies remain available to websites.</td></tr>
+      <tr><th scope="row">Safe Browsing lookups <span class="tmb-locked-badge">Locked</span></th><td>Google Safe Browsing checks and reporting are disabled. TMB's local Shields filters remain active.</td></tr>
+      <tr><th scope="row">Password saving and autofill <span class="tmb-locked-badge">Locked</span></th><td>Browser password saving, address autofill, and payment-card autofill are disabled.</td></tr>
+      <tr><th scope="row">Search suggestions and cloud spellcheck <span class="tmb-locked-badge">Locked</span></th><td>Disabled; typed text is not sent to a suggestion or cloud-spellcheck service by these features.</td></tr>
+      <tr><th scope="row">Do Not Track <span class="tmb-locked-badge">Locked</span></th><td>Enabled. Websites may choose whether to honor this request.</td></tr>
+    </tbody>
+  </table>
+</div>
+<div slot="view" id="tmbAllowedPorts" class="tmb-custom-page">
+  <h1>Allowed URL</h1>
+  <p>HTTPS on port 443 is always allowed. Add any other scheme, host and port — including localhost — to allow that exact origin.</p>
+  <form id="tmbPortForm">
+    <select id="tmbPortScheme" aria-label="Scheme">
+      <option value="https">https</option>
+      <option value="http">http</option>
+      <option value="wss">wss</option>
+      <option value="ws">ws</option>
+    </select>
+    <input id="tmbPortHost" type="text" placeholder="example.com or 192.168.1.10" aria-label="Host or IPv4 address" autocomplete="off" required>
+    <input id="tmbPortNumber" type="number" min="1" max="65535" placeholder="Port" aria-label="Port" required>
+    <button type="submit">Add</button>
+  </form>
+  <p id="tmbPortStatus" role="status" aria-live="polite"></p>
+  <ul id="tmbPortExceptions" aria-label="Allowed origins"></ul>
+</div>
+<!-- End TMB dedicated settings pages. -->

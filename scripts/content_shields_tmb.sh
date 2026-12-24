@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Preserve standalone/copied helper use when the UI library is unavailable.
+if [[ -f "$(dirname -- "${BASH_SOURCE[0]}")/tma_ui.sh" ]]; then
+    source "$(dirname -- "${BASH_SOURCE[0]}")/tma_ui.sh"
+    tma_ui_optional 'TMB CONTENT SHIELDS' "$0" "$@"
+fi
+src="$1"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+copy_changed() { if ! cmp -s "$1" "$2"; then cp "$1" "$2"; fi; }
+edit() {
+  local file="$1"; shift
+  sed "$@" "$file" > "$work/edit"
+  copy_changed "$work/edit" "$file"
+}
+insert() {
+  local file="$1" anchor="$2" marker="$3" body="$4"
+  grep -Fq "$marker" "$file" && return 0
+  awk -v anchor="$anchor" -v body="$body" '
+    !done && index($0,anchor) {
+      while((getline line<body)>0) print line;
+      close(body); done=1
+    }
+    {print}
+    END {if(!done)exit 3}
+  ' "$file" > "$work/edit"
+  copy_changed "$work/edit" "$file"
+}
+include() {
+  local file="$1" header="$2"
+  grep -Fq "#include \"$header\"" "$file" && return 0
+  edit "$file" -e "0,/#include /s@#include @#include \"$header\"\n#include @"
+}
+cat > "$work/content_header" <<'CPP'
+// TMB's native CSS selector matcher and independently authored site adapter.
+#ifndef CHROME_RENDERER_TMB_CONTENT_FILTER_H_
+#define CHROME_RENDERER_TMB_CONTENT_FILTER_H_
+#include <set>
+#include <string>
+#include <string_view>
+namespace tmb::content_filter {
+struct CosmeticRule {
+  std::string_view scope;
+  std::string_view selector;
+  int kind;  // 0 hide, 1 exception, 2 disable generic, 3 disable all CSS.
+};
+inline const CosmeticRule kCosmeticRules[] = {
+  {"", "", 1},
+CPP
+awk -f "$root/scripts/compile_cosmetic_tmb.awk" \
+    "$root/assets/tmb/blocklists/easylist.txt" \
+    "$root/assets/tmb/blocklists/easyprivacy.txt" \
+    "$root/assets/tmb/shields_local_filters.txt" | LC_ALL=C sort -u |
+  awk -F '\t' '
+    function quote(s, out, i, c) {
+      out = "std::string_view(\""
+      for(i=1;i<=length(s);i++) {
+        c=substr(s,i,1)
+        if(c=="\\")out=out "\\\\"
+        else if(c=="\"")out=out "\\\""
+        else out=out c
+      }
+      return out "\", " length(s) ")"
+    }
+    NF==3 {printf "  {%s, %s, %s},\n", quote($1),quote($2),$3}
+  ' >> "$work/content_header"
+printf '};\ninline constexpr std::string_view kYoutubeScript = R"TMB_YT(\n' >> "$work/content_header"
+cat "$root/assets/tmb/youtube_shields.js" >> "$work/content_header"
+printf '\n)TMB_YT";\n' >> "$work/content_header"
+cat "$root/scripts/tmb_cosmetic_runtime.h" >> "$work/content_header"
+copy_changed "$work/content_header" "$src/chrome/renderer/tmb_content_filter.h"
+
+# Trusted request types are attached before URLRequest starts. Fetch Metadata
+# headers are absent for some HTTP/worker requests and are not a reliable API.
+copy_changed "$root/scripts/tmb_request_metadata.h" "$src/net/url_request/tmb_request_metadata.h"
+net_gn="$src/net/BUILD.gn"
+if ! grep -Fq '"url_request/tmb_request_metadata.h",' "$net_gn"; then
+  edit "$net_gn" -e '/    "url_request\/url_request_job_factory.cc",/a\    "url_request/tmb_request_metadata.h",'
+fi
+factory="$src/net/url_request/url_request_job_factory.cc"
+if ! grep -Fq 'request.GetUserData(&net::tmb::kRequestMetadataKey)' "$factory"; then
+  edit "$factory" -e '/^net::tmb::RequestType TmbRequestType(const URLRequest\& request) {$/a\  if (auto* metadata = static_cast<net::tmb::RequestMetadata*>(\n          request.GetUserData(\&net::tmb::kRequestMetadataKey)))\n    return metadata->type;'
+fi
+loader="$src/services/network/url_loader.cc"
+include "$loader" 'net/url_request/tmb_request_metadata.h'
+cat > "$work/request_type" <<'CPP'
+  net::tmb::RequestType tmb_type = net::tmb::RequestType::kOther;
+  switch (request_destination_) {
+    case mojom::RequestDestination::kDocument:
+      tmb_type = net::tmb::RequestType::kDocument; break;
+    case mojom::RequestDestination::kFrame:
+    case mojom::RequestDestination::kIframe:
+    case mojom::RequestDestination::kFencedframe:
+      tmb_type = net::tmb::RequestType::kSubdocument; break;
+    case mojom::RequestDestination::kScript:
+    case mojom::RequestDestination::kWorker:
+    case mojom::RequestDestination::kSharedWorker:
+    case mojom::RequestDestination::kServiceWorker:
+    case mojom::RequestDestination::kAudioWorklet:
+    case mojom::RequestDestination::kPaintWorklet:
+      tmb_type = net::tmb::RequestType::kScript; break;
+    case mojom::RequestDestination::kImage:
+      tmb_type = net::tmb::RequestType::kImage; break;
+    case mojom::RequestDestination::kStyle:
+    case mojom::RequestDestination::kXslt:
+      tmb_type = net::tmb::RequestType::kStylesheet; break;
+    case mojom::RequestDestination::kFont:
+      tmb_type = net::tmb::RequestType::kFont; break;
+    case mojom::RequestDestination::kAudio:
+    case mojom::RequestDestination::kVideo:
+    case mojom::RequestDestination::kTrack:
+      tmb_type = net::tmb::RequestType::kMedia; break;
+    case mojom::RequestDestination::kObject:
+    case mojom::RequestDestination::kEmbed:
+      tmb_type = net::tmb::RequestType::kObject; break;
+    case mojom::RequestDestination::kEmpty:
+      tmb_type = net::tmb::RequestType::kXmlHttpRequest; break;
+    case mojom::RequestDestination::kReport:
+      tmb_type = net::tmb::RequestType::kPing; break;
+    default:
+      break;
+  }
+  url_request_->SetUserData(&net::tmb::kRequestMetadataKey,
+      std::make_unique<net::tmb::RequestMetadata>(tmb_type));
+CPP
+insert "$loader" '  // Set up UserData (pointing to `this`) first.' \
+  'net::tmb::RequestType tmb_type' "$work/request_type"
+
+mojom="$src/chrome/common/chrome_render_frame.mojom"
+if ! grep -Fq 'SetTmbShields(bool block_ads);' "$mojom"; then
+  edit "$mojom" -e '/^interface ChromeRenderFrame {$/a\  // Native TMB content filtering follows the profile Shields switch.\n  SetTmbShields(bool block_ads);'
+fi
+renderer_h="$src/chrome/renderer/chrome_render_frame_observer.h"
+if ! grep -Fq 'void DidCreateDocumentElement() override;' "$renderer_h"; then
+  edit "$renderer_h" -e '/  void DidCreateNewDocument() override;/a\  void DidCreateDocumentElement() override;'
+fi
+if ! grep -Fq 'void SetTmbShields(bool block_ads) override;' "$renderer_h"; then
+  edit "$renderer_h" -e '/  \/\/ chrome::mojom::ChromeRenderFrame:/a\  void SetTmbShields(bool block_ads) override;\n  bool tmb_ads_enabled_ = true;'
+fi
+renderer="$src/chrome/renderer/chrome_render_frame_observer.cc"
+include "$renderer" 'chrome/renderer/tmb_content_filter.h'
+include "$renderer" 'base/strings/utf_string_conversions.h'
+include "$renderer" 'third_party/blink/public/web/web_document.h'
+include "$renderer_h" 'content/public/renderer/render_frame_observer_tracker.h'
+if ! grep -Fq 'RenderFrameObserverTracker<ChromeRenderFrameObserver>' "$renderer_h"; then
+  edit "$renderer_h" -e '/^                                  public chrome::mojom::ChromeRenderFrame {/i\                                  public content::RenderFrameObserverTracker<ChromeRenderFrameObserver>,'
+  edit "$renderer" -e '/    : content::RenderFrameObserver(render_frame),/a\      content::RenderFrameObserverTracker<ChromeRenderFrameObserver>(render_frame),'
+fi
+if ! grep -Fq 'void RunTmbDocumentStart();' "$renderer_h"; then
+  edit "$renderer_h" -e '/  ~ChromeRenderFrameObserver() override;/a\  void RunTmbDocumentStart();'
+fi
+cat > "$work/renderer" <<'CPP'
+void ChromeRenderFrameObserver::SetTmbShields(bool block_ads) {
+  tmb_ads_enabled_ = block_ads;
+}
+
+void ChromeRenderFrameObserver::DidCreateDocumentElement() {
+  if (!tmb_ads_enabled_) return;
+  auto document = render_frame()->GetWebFrame()->GetDocument();
+  const GURL url = document.Url();
+  if (!url.SchemeIsHTTPOrHTTPS()) return;
+  const auto css = tmb::content_filter::BuildCSS(url.host());
+  if (!css.empty()) {
+    document.InsertStyleSheet(blink::WebString::FromUtf8(css), nullptr,
+                              blink::WebCssOrigin::kUser);
+  }
+}
+
+void ChromeRenderFrameObserver::RunTmbDocumentStart() {
+  if (!tmb_ads_enabled_) return;
+  const GURL url = render_frame()->GetWebFrame()->GetDocument().Url();
+  if (!url.SchemeIsHTTPOrHTTPS()) return;
+  if (tmb::content_filter::HostInDomain(url.host(), "youtube.com") ||
+      tmb::content_filter::HostInDomain(url.host(), "youtube-nocookie.com") ||
+      tmb::content_filter::HostInDomain(url.host(), "youtubekids.com")) {
+    render_frame()->ExecuteJavaScript(
+        base::UTF8ToUTF16(tmb::content_filter::kYoutubeScript));
+  }
+}
+
+CPP
+# Replace our complete block as it evolves; document-element notification
+# forbids script execution, so JavaScript runs in Chromium's document-start hook.
+awk -v body="$work/renderer" '
+  /^void ChromeRenderFrameObserver::SetTmbShields\(/ {skip=1;next}
+  /^void ChromeRenderFrameObserver::DidCreateNewDocument\(\)/ {
+    while((getline line<body)>0)print line;close(body);skip=0
+  }
+  !skip {print}
+' "$renderer" > "$work/edit"
+copy_changed "$work/edit" "$renderer"
+client="$src/chrome/renderer/chrome_content_renderer_client.cc"
+if ! grep -Fq 'observer->RunTmbDocumentStart();' "$client"; then
+  edit "$client" -e '/^void ChromeContentRendererClient::RunScriptsAtDocumentStart(/,+1 { /content::RenderFrame\* render_frame) {/a\  if (auto* observer = ChromeRenderFrameObserver::Get(render_frame))\n    observer->RunTmbDocumentStart();
+  }'
+fi
+edit "$renderer" -e 's/blink::WebString::FromUTF8(css)/blink::WebString::FromUtf8(css)/'
+renderer_gn="$src/chrome/renderer/BUILD.gn"
+if ! grep -Fq '"tmb_content_filter.h",' "$renderer_gn"; then
+  edit "$renderer_gn" -e '/    "chrome_render_frame_observer.cc",/a\    "tmb_content_filter.h",'
+fi
+
+copy_changed "$root/scripts/tmb_shields_tab_helper.h" "$src/chrome/browser/tmb_shields_tab_helper.h"
+copy_changed "$root/scripts/tmb_shields_tab_helper.cc" "$src/chrome/browser/tmb_shields_tab_helper.cc"
+helpers="$src/chrome/browser/ui/tab_helpers.cc"
+include "$helpers" 'chrome/browser/tmb_shields_tab_helper.h'
+edit "$helpers" -e '/^WEB_CONTENTS_USER_DATA_KEY_IMPL(TmbShieldsTabHelper);$/d'
+if ! grep -Fq 'TmbShieldsTabHelper::CreateForWebContents(web_contents);' "$helpers"; then
+  edit "$helpers" -e '/  \/\/ Create all the tab helpers./a\  TmbShieldsTabHelper::CreateForWebContents(web_contents);'
+fi
+features="$src/chrome/browser/ui/tabs/tab_features.cc"
+include "$features" 'chrome/browser/tmb_shields_tab_helper.h'
+if ! grep -Fq 'TmbShieldsTabHelper::CreateForWebContents(tab.GetContents());' "$features"; then
+  edit "$features" -e '/^void TabFeatures::Init(TabInterface& tab, Profile\* profile) {$/a\  TmbShieldsTabHelper::CreateForWebContents(tab.GetContents());'
+fi
+ui_gn="$src/chrome/browser/ui/BUILD.gn"
+if ! grep -Fq '"../tmb_shields_tab_helper.h",' "$ui_gn"; then
+  edit "$ui_gn" -e '/    "tab_helpers.cc",/a\    "../tmb_shields_tab_helper.h",'
+fi
+if ! grep -Fq '"../tmb_shields_tab_helper.cc",' "$ui_gn"; then
+  edit "$ui_gn" -e '/    "tab_helpers.cc",/a\    "../tmb_shields_tab_helper.cc",'
+fi
+toolbar="$src/chrome/browser/ui/views/toolbar/toolbar_view.cc"
+if ! grep -Fq 'TMB reloads after changing Shields so content hooks follow the switch.' "$toolbar"; then
+  edit "$toolbar" -e '/    } else if (command_id == 4) {$/,/^  }$/c\    } else if (command_id == 4) {\n      chrome::ExecuteCommand(browser_, IDC_RELOAD);\n    }\n    // TMB reloads after changing Shields so content hooks follow the switch.\n    if (command_id >= 1 \&\& command_id <= 3)\n      chrome::ExecuteCommand(browser_, IDC_RELOAD);\n  }'
+fi
+
+# A compile-only harness option permits isolated headless regression tests.
+# The normal build does not enable it and still ignores launch arguments.
+chrome_gn="$src/chrome/BUILD.gn"
+if ! grep -Fq 'tmb_browser_fixture = false' "$chrome_gn"; then
+  edit "$chrome_gn" -e '/^declare_args() {$/a\  tmb_browser_fixture = false'
+fi
+if ! grep -Fq 'defines += [ "TMB_BROWSER_FIXTURE" ]' "$chrome_gn"; then
+  edit "$chrome_gn" -e '/^    defines = \[\]$/a\    if (tmb_browser_fixture) {\n      defines += [ "TMB_BROWSER_FIXTURE" ]\n    }'
+fi
+main="$src/chrome/app/chrome_main.cc"
+if ! grep -Fq '#if !defined(TMB_BROWSER_FIXTURE)' "$main"; then
+  awk '
+    /\/\/ TMB ignores browser-process command-line arguments\./ {
+      print; print "#if !defined(TMB_BROWSER_FIXTURE)"; inside=1; next
+    }
+    inside && /^#endif  \/\/ BUILDFLAG\(IS_LINUX\)/ {
+      print "#endif  // !defined(TMB_BROWSER_FIXTURE)"; inside=0
+    }
+    {print}
+  ' "$main" > "$work/edit"
+  copy_changed "$work/edit" "$main"
+fi
+printf 'TMB native cosmetic filtering and YouTube data adapter installed; Shields state reaches renderers.\n'

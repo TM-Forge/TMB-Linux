@@ -1,0 +1,6 @@
+/* TMB navigation hover uses a matched foreground and solid background. */
+.cr-nav-menu-item:hover:not([disabled]) {
+  background: #ff7818;
+  color: #18191c;
+  --iron-icon-fill-color: #18191c;
+}
