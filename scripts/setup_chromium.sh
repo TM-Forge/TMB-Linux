@@ -288,12 +288,7 @@ if grep -qF "$CONTEXT_MENU_MARK" "$SHELL_CONTEXT_MENU"; then
   log "Content Shell Inspect Element context menu is already disabled"
 else
   [[ $(grep -Fxc 'void ShellWebContentsViewDelegate::ShowContextMenu(' "$SHELL_CONTEXT_MENU") -eq 1 ]] || die "setup: ShowContextMenu anchor is not unique"
-  sed -i '/^void ShellWebContentsViewDelegate::ShowContextMenu(/,/^}/c\
-void ShellWebContentsViewDelegate::ShowContextMenu(\
-    RenderFrameHost&,\
-    const ContextMenuParams&) {\
-  // TMA disables the Inspect Element context menu.\
-}' "$SHELL_CONTEXT_MENU"
+  python3 "$SCRIPT_DIR/chromium_patch.py" shell-context-menu "$SHELL_CONTEXT_MENU"
 fi
 
 SHELL_BUILD="$CHROMIUM_SRC/content/shell/BUILD.gn"
@@ -304,7 +299,7 @@ else
   log "Trimming content_shell.pak down to TMA's resource list"
   [[ $(grep -Fxc 'shell_use_toolkit_views = toolkit_views && !is_castos' "$SHELL_BUILD") -eq 1 ]] || die "setup: content_shell import anchor count is not one"
   [[ $(grep -Fxc '  output = "$root_out_dir/content_shell.pak"' "$SHELL_BUILD") -eq 1 ]] || die "setup: content_shell output anchor count is not one"
-  sed -i -e '/^shell_use_toolkit_views = toolkit_views && !is_castos$/i\import("//tma/tma_pak.gni")' -e '/^[[:space:]]*output = "$root_out_dir/content_shell.pak"$/i\  # --- TMA trimmed resource pack (added by scripts/setup_chromium.sh) ---\n  # TMA carries no DevTools front-end, no test fixtures and none of the\n  # chrome:// internals pages. See //tma/tma_pak.gni for the list and why.\n  # GN refuses to overwrite a nonempty list, so clear it first.\n  sources = []\n  sources += tma_pak_sources\n  deps = []\n  deps += tma_pak_deps' "$SHELL_BUILD"
+  python3 "$SCRIPT_DIR/chromium_patch.py" shell-pak "$SHELL_BUILD"
 fi
 
 # --- keep the locales directory from being created --------------------------
@@ -325,7 +320,7 @@ elif [[ $(grep -Fxc "$LOCALES_ANCHOR" "$LOCALES_PATH") -ne 1 ]]; then
   die "$LOCALES_PATH has no single-occurrence 'create_dir = true;' to patch"
 else
   log "Stopping ui/base/ui_base_paths.cc from creating an empty locales/"
-  sed -i '/^[[:space:]]*create_dir = true;$/c\      // --- TMA leaves the locales directory uncreated (added by scripts/setup_chromium.sh) ---\n      // TMA ships no locale .pak files, so this directory would always\n      // come out empty. PathService creates it the instant DIR_LOCALES\n      // is resolved, before anything asks whether a .pak is inside,\n      // which leaves a 0700 folder next to the binary on every run.\n      // Nothing reads the directory itself -- LocaleDataPakExists and\n      // LoadLocaleResources both test the file path.\n      create_dir = false;' "$LOCALES_PATH"
+  python3 "$SCRIPT_DIR/chromium_patch.py" locales "$LOCALES_PATH"
 fi
 
 # --- compile ShellFileSelectHelper on Linux ---------------------------------
@@ -351,7 +346,7 @@ if grep -qF "$FILESEL_MARK" "$SHELL_BUILD"; then
 else
   log "Compiling content/shell's ShellFileSelectHelper on Linux"
   [[ $(grep -Fxc '    "browser/shell_platform_delegate.h",' "$SHELL_BUILD") -eq 1 ]] || die "setup: ShellFileSelectHelper anchor count is not one"
-  sed -i '/^[[:space:]]*"browser\/shell_platform_delegate.h",$/i\    # --- TMA compiles ShellFileSelectHelper (added by scripts/setup_chromium.sh) ---\n    "browser/shell_file_select_helper.cc",\n    "browser/shell_file_select_helper.h",' "$SHELL_BUILD"
+  python3 "$SCRIPT_DIR/chromium_patch.py" file-select "$SHELL_BUILD"
 fi
 
 # --- generate ---------------------------------------------------------------
