@@ -57,21 +57,14 @@ jobs:
             libxkbcommon-x11-dev libwayland-bin glslang-tools \
             x11proto-dev libdisplay-info-dev libwayland-egl-backend-dev
 
-      - name: Install newer Meson for Mesa 26.3.2
-        run: |
-          python3 -m pip install --break-system-packages --upgrade 'meson>=1.5,<2'
-          meson --version
-
       - name: Prepare depot_tools
         run: |
           git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS"
 
-      - name: Build embedded FFmpeg + libva + AMD-only Mesa runtime
-        env:
-          NINJA: /usr/bin/ninja
+      - name: Fetch FFmpeg-Build and Mesa-Build release runtime
         run: |
-          chmod +x scripts/*.sh scripts/*.cjs scripts/*.awk
-          scripts/build-bundled-media.sh "$TMOS_MEDIA_RUNTIME_SOURCE"
+          chmod +x scripts/*.sh
+          scripts/fetch-bundled-media.sh "$TMOS_MEDIA_RUNTIME_SOURCE"
 
       - name: Setup TMB Chromium source
         run: |

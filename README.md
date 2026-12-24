@@ -19,6 +19,7 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 
 - Linux x86_64 ที่มี Wayland session
 - GitHub Actions runner `ubuntu-24.04` สำหรับ build
+- release ของ FFmpeg-Build และ Mesa-Build สำหรับ runtime สื่อ
 - Node.js 18+ สำหรับสคริปต์แพ็กเกจ
 - GPU AMD ที่รองรับ VA-API สำหรับ H.264 แบบฮาร์ดแวร์ และ fallback ด้วย FFmpeg ภายใน Chromium
 
@@ -50,6 +51,7 @@ build ทั้งหมดทำบน GitHub Actions เท่านั้น
 - `WidevineCdm/` เมื่อเตรียมไว้
 - `runtime/ffmpeg/` — `ffmpeg`, `ffprobe`, `ffplay`, `libav*`, `libsw*`, `libva`, headers/pkg-config และ manifest
 - `runtime/mesa/` — `radeonsi` VA-API/DRI, RADV Vulkan, EGL/GBM, drirc และ ICD JSON เฉพาะ AMD
+- runtime ทั้งสองส่วนดึงจาก release ของ [FFmpeg-Build](https://github.com/TM-Forge/FFmpeg-Build) และ [Mesa-Build](https://github.com/TM-Forge/Mesa-Build) ตอน build บน GitHub Actions
 - `libvulkan.so.1`
 - `install.sh` สำหรับติดตั้งไปที่ `~/TMWorks/tmb`
 
