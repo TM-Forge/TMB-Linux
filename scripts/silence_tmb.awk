@@ -23,6 +23,9 @@ function read_text(path,    line, text, rc) {
   if (rc < 0) { print "silence: cannot read " path > "/dev/stderr"; exit 2 }
   return text
 }
+function is_empty_replacement(value) {
+  return value == "" || value == "\"\""
+}
 function apply_edit(rel, old, new, marker,    path, text, at, tmp, rc) {
   path = root "/" rel
   if (system("test -f " shell_quote(path)) != 0) {
@@ -30,11 +33,14 @@ function apply_edit(rel, old, new, marker,    path, text, at, tmp, rc) {
     failed = 1
     return
   }
-  if (marker == "") marker = new
+  # An empty replacement removes the anchor, so it is already idempotent
+  # without a marker. Never use `""` itself as a marker: it occurs throughout
+  # C++ and would make later edits to the same file look already applied.
+  if (marker == "" && !is_empty_replacement(new)) marker = new
   text = read_text(path)
   if (marker != "" && index(text, marker)) return
   at = index(text, old)
-  if (new == "" && !at) return
+  if (is_empty_replacement(new) && !at) return
   if (!at || index(substr(text, at + length(old)), old)) {
     print "silence: " rel ": anchor count is not one" > "/dev/stderr"
     failed = 1
