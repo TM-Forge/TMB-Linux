@@ -16,6 +16,7 @@ MESA_TAG="${TMOS_MESA_TAG:-mesa-26.3.2}"
 MESA_COMMIT="${TMOS_MESA_COMMIT:-959338a325b2ef29977b68cd67fd34df39a97093}"
 LIBDRM_VERSION="${TMOS_LIBDRM_VERSION:-2.4.134}"
 LIBDRM_TAG="${TMOS_LIBDRM_TAG:-libdrm-$LIBDRM_VERSION}"
+WAYLAND_PROTOCOLS_VERSION="${TMOS_WAYLAND_PROTOCOLS_VERSION:-1.49}"
 LIBVA_VERSION="${TMOS_LIBVA_VERSION:-2.24.1}"
 LIBVA_COMMIT="${TMOS_LIBVA_COMMIT:-710eb465c6277ee2cac3e6948767b01eebe7e77a}"
 
@@ -75,6 +76,30 @@ for pc in "$LIBDRM_STAGE"/usr/lib64/pkgconfig/*.pc; do
   cp -a "$pc" "$LIBDRM_SDK/usr/lib64/pkgconfig/$base"
   sed -i "s|^prefix=/usr$|prefix=$LIBDRM_SDK/usr|" "$LIBDRM_SDK/usr/lib64/pkgconfig/$base"
 done
+
+# --- wayland-protocols (Mesa 26.3.2 requires >= 1.49) -----------------------
+WP_SRC="$ROOT/wayland-protocols-src-$WAYLAND_PROTOCOLS_VERSION"
+WP_BUILD="$ROOT/wayland-protocols-build-$WAYLAND_PROTOCOLS_VERSION"
+WP_STAGE="$ROOT/wayland-protocols-stage-$WAYLAND_PROTOCOLS_VERSION"
+clone_tag https://gitlab.freedesktop.org/wayland/wayland-protocols.git "$WAYLAND_PROTOCOLS_VERSION" "$WP_SRC"
+log "installing wayland-protocols $WAYLAND_PROTOCOLS_VERSION"
+rm -rf -- "$WP_BUILD" "$WP_STAGE"
+meson setup "$WP_BUILD" "$WP_SRC" \
+  --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
+  -Dtests=false
+DESTDIR="$WP_STAGE" meson install -C "$WP_BUILD"
+WP_SDK="$ROOT/wayland-protocols-sdk-$WAYLAND_PROTOCOLS_VERSION"
+rm -rf -- "$WP_SDK"
+mkdir -p "$WP_SDK/usr/share/pkgconfig"
+cp -a "$WP_STAGE/usr/share/wayland-protocols" "$WP_SDK/usr/share/"
+[[ -d "$WP_STAGE/usr/include/wayland-protocols" ]] &&
+  cp -a "$WP_STAGE/usr/include" "$WP_SDK/usr/"
+WP_PC="$WP_STAGE/usr/share/pkgconfig/wayland-protocols.pc"
+[[ -f "$WP_PC" ]] || WP_PC="$(find "$WP_STAGE/usr" -name wayland-protocols.pc -print -quit)"
+[[ -f "$WP_PC" ]] || die "wayland-protocols.pc was not installed"
+cp -a "$WP_PC" "$WP_SDK/usr/share/pkgconfig/wayland-protocols.pc"
+sed -i "s|^prefix=/usr$|prefix=$WP_SDK/usr|" "$WP_SDK/usr/share/pkgconfig/wayland-protocols.pc"
+WP_PC_DIR="$WP_SDK/usr/share/pkgconfig"
 
 # --- libva (DRM only) ---------------------------------------------------------
 LIBVA_SRC="$ROOT/libva-src-$LIBVA_VERSION"
@@ -165,7 +190,7 @@ MESA_OPTIONS=(
 if grep -Eq "['\"]gallium-rusticl['\"]" "$MESA_SRC/meson.options" 2>/dev/null; then
   MESA_OPTIONS+=(-Dgallium-rusticl=false)
 fi
-PKG_CONFIG_PATH="$LIBDRM_SDK/usr/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
+PKG_CONFIG_PATH="$LIBDRM_SDK/usr/lib64/pkgconfig:$WP_PC_DIR${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
   meson setup "$MESA_BUILD" "$MESA_SRC" \
   --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
   "${MESA_OPTIONS[@]}"
