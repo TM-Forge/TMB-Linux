@@ -14,29 +14,6 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd -- "$ROOT/../.." && pwd)"
 die() { printf 'stage-bundled-media: %s\n' "$*" >&2; exit 1; }
 
-# A prebuilt runtime can come from another TM-Forge release (for example
-# the runtime embedded in TMB-Linux). Validate and copy it verbatim.
-if [[ -n ${TMOS_MEDIA_RUNTIME_SOURCE:-} ]]; then
-  [[ -d $TMOS_MEDIA_RUNTIME_SOURCE ]] ||
-    die "TMOS_MEDIA_RUNTIME_SOURCE is not a directory: $TMOS_MEDIA_RUNTIME_SOURCE"
-  rm -rf -- "$OUT"
-  mkdir -p "$OUT"
-  cp -a -- "$TMOS_MEDIA_RUNTIME_SOURCE/." "$OUT/"
-  for required in \
-    ffmpeg/bin/ffmpeg ffmpeg/bin/ffprobe ffmpeg/bin/ffplay \
-    ffmpeg/media-stack-versions.txt \
-    mesa/lib64/dri/radeonsi_drv_video.so mesa/lib64/dri/radeonsi_dri.so \
-    mesa/lib64/libvulkan_radeon.so \
-    mesa/share/vulkan/icd.d/radeon_icd.x86_64.json; do
-    [[ -e "$OUT/$required" ]] || die "prebuilt media runtime is missing $required"
-  done
-  ffmpeg_version="$("$OUT/ffmpeg/bin/ffmpeg" -hide_banner -version 2>/dev/null | head -n1 || true)"
-  [[ "$ffmpeg_version" == ffmpeg\ version\ * ]] ||
-    die 'prebuilt media runtime has an unusable ffmpeg binary'
-  printf 'Staged bundled runtime from %s\n' "$TMOS_MEDIA_RUNTIME_SOURCE"
-  exit 0
-fi
-
 choose_data_root() {
   local candidate
   local candidates=()

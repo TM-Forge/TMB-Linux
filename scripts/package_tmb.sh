@@ -108,7 +108,7 @@ done
 # Embedded FFmpeg + libva + AMD-only Mesa runtime. TMB's Chromium build already
 # carries its own static FFmpeg with H.264/AAC, while VA-API and Vulkan use the
 # bundled libva and radeonsi/RADV from this runtime instead of system packages.
-"$PROJECT_ROOT/scripts/stage-bundled-media.sh" "$DIST/runtime"
+"$PROJECT_ROOT/scripts/fetch-bundled-media.sh" "$DIST/runtime"
 
 # TMB is English-only; keep the two English locale packs and drop the rest.
 if [[ -d "$DIST/locales" ]]; then

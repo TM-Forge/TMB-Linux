@@ -23,7 +23,6 @@ jobs:
       TMB_OUT: ${{ github.workspace }}/chromium-tmb/src/out/TMB
       TMB_DIST: ${{ github.workspace }}/.tmos-ci/TMOS-data/work/apps/TMB/browser
       DEPOT_TOOLS: ${{ github.workspace }}/depot_tools
-      TMOS_MEDIA_RUNTIME_SOURCE: ${{ github.workspace }}/.tmos-ci/media-runtime
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout TMB-Linux
@@ -61,20 +60,6 @@ jobs:
       - name: Prepare depot_tools
         run: |
           git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS"
-
-      - name: Fetch FFmpeg-Build and Mesa-Build release runtime
-        run: |
-          set -euo pipefail
-          chmod +x scripts/*.sh
-          curl -fsSL --retry 3 --retry-delay 2 \
-            "https://raw.githubusercontent.com/TM-Forge/FFmpeg-Build/main/ffmpeg-build.conf" \
-            -o "$RUNNER_TEMP/ffmpeg-build.conf"
-          curl -fsSL --retry 3 --retry-delay 2 \
-            "https://raw.githubusercontent.com/TM-Forge/Mesa-Build/main/mesa-build.conf" \
-            -o "$RUNNER_TEMP/mesa-build.conf"
-          FFMPEG_BUILD_CONFIG="$RUNNER_TEMP/ffmpeg-build.conf" \
-            MESA_BUILD_CONFIG="$RUNNER_TEMP/mesa-build.conf" \
-            scripts/fetch-bundled-media.sh "$TMOS_MEDIA_RUNTIME_SOURCE"
 
       - name: Setup TMB Chromium source
         run: |

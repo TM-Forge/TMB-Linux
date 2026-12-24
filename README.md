@@ -64,7 +64,6 @@ build ทั้งหมดทำบน GitHub Actions เท่านั้น
 | `TMB_SRC` | `$HOME/chromium-tmb/src` | ตำแหน่ง checkout Chromium ของ TMB |
 | `TMB_OUT` | `$TMB_SRC/out/TMB` | โฟลเดอร์ output ของ GN |
 | `TMB_DIST` | `$TMOS_APP_WORK_ROOT/TMB/browser` | โฟลเดอร์ stage ของเบราว์เซอร์ |
-| `TMOS_MEDIA_RUNTIME_SOURCE` | ไม่ได้ตั้ง | โฟลเดอร์ `runtime/` ที่ workflow สร้างไว้ |
 
 ## repo ที่เกี่ยวข้อง
 

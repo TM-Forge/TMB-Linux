@@ -12,9 +12,12 @@ command -v node >/dev/null || { echo 'error: node is required' >&2; exit 1; }
 RUNTIME="$TMOS_APP_WORK_ROOT/TMB/browser"
 VERSION=$(cat "$ROOT/APP_VERSION")
 [[ $VERSION =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || { echo 'Invalid APP_VERSION.' >&2; exit 1; }
-# Always refresh the embedded FFmpeg/libva/AMD-Mesa runtime so a direct pack
-# cannot ship a browser stage without H.264 and bundled VA-API/Vulkan drivers.
-"$ROOT/scripts/stage-bundled-media.sh" "$RUNTIME/runtime"
+# Always provide the embedded FFmpeg/libva/AMD-Mesa runtime from GitHub
+# releases so a direct pack cannot ship a stage without H.264 and bundled
+# VA-API/Vulkan drivers.
+if [[ ! -x "$RUNTIME/runtime/ffmpeg/bin/ffmpeg" ]]; then
+    "$ROOT/scripts/fetch-bundled-media.sh" "$RUNTIME/runtime"
+fi
 for file in tmb tmb-bin TMB.desktop tmb.svg icudtl.dat resources.pak; do
     [[ -s "$RUNTIME/$file" ]] || { printf 'Missing browser runtime: %s\n' "$RUNTIME/$file" >&2; exit 1; }
 done
