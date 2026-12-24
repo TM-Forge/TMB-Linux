@@ -55,7 +55,7 @@ jobs:
             libxcb-randr0-dev libxcb-present-dev libxcb-sync-dev \
             libxcb-xfixes0-dev libxcb-shape0-dev libxcb-keysyms1-dev \
             libxkbcommon-x11-dev libwayland-bin glslang-tools \
-            x11proto-dev libdisplay-info-dev
+            x11proto-dev libdisplay-info-dev libwayland-egl-backend-dev
 
       - name: Install newer Meson for Mesa 26.3.2
         run: |
