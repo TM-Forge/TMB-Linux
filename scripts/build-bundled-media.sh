@@ -14,6 +14,8 @@ FFMPEG_TAG="${TMOS_FFMPEG_TAG:-n9.1}"
 FFMPEG_COMMIT="${TMOS_FFMPEG_COMMIT:-74e4393595cf2b5857f0da925c4e0dd74ea306e5}"
 MESA_TAG="${TMOS_MESA_TAG:-mesa-26.3.2}"
 MESA_COMMIT="${TMOS_MESA_COMMIT:-959338a325b2ef29977b68cd67fd34df39a97093}"
+LIBDRM_VERSION="${TMOS_LIBDRM_VERSION:-2.4.134}"
+LIBDRM_TAG="${TMOS_LIBDRM_TAG:-libdrm-$LIBDRM_VERSION}"
 LIBVA_VERSION="${TMOS_LIBVA_VERSION:-2.24.1}"
 LIBVA_COMMIT="${TMOS_LIBVA_COMMIT:-710eb465c6277ee2cac3e6948767b01eebe7e77a}"
 
@@ -37,6 +39,43 @@ clone_tag() {
   git -C "$dest" checkout --force --detach "$(git -C "$dest" rev-parse "refs/tags/$tag" 2>/dev/null || printf HEAD)"
 }
 
+# --- libdrm (needed by Mesa 26.3.2 >= 2.4.133 and FFmpeg VA-API) --------------
+LIBDRM_SRC="$ROOT/libdrm-src-$LIBDRM_VERSION"
+LIBDRM_BUILD="$ROOT/libdrm-build-$LIBDRM_VERSION"
+LIBDRM_STAGE="$ROOT/libdrm-stage-$LIBDRM_VERSION"
+clone_tag https://gitlab.freedesktop.org/mesa/drm.git "$LIBDRM_TAG" "$LIBDRM_SRC"
+log "building libdrm $LIBDRM_VERSION"
+rm -rf -- "$LIBDRM_BUILD" "$LIBDRM_STAGE"
+meson setup "$LIBDRM_BUILD" "$LIBDRM_SRC" \
+  --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
+  -Dtests=false -Dinstall-test-programs=false -Dman-pages=disabled \
+  -Dvalgrind=disabled -Dcairo-tests=disabled -Dudev=false \
+  -Damdgpu=enabled -Dradeon=enabled -Dintel=disabled -Dnouveau=disabled \
+  -Dvmwgfx=disabled -Domap=disabled -Dexynos=disabled -Dfreedreno=disabled \
+  -Dtegra=disabled -Dvc4=disabled -Detnaviv=disabled
+"$NINJA_BIN" -C "$LIBDRM_BUILD" -j"$JOBS"
+DESTDIR="$LIBDRM_STAGE" meson install -C "$LIBDRM_BUILD"
+LIBDRM_PAYLOAD="$ROOT/libdrm-payload-$LIBDRM_VERSION"
+rm -rf -- "$LIBDRM_PAYLOAD"
+mkdir -p "$LIBDRM_PAYLOAD/usr/lib64" "$LIBDRM_PAYLOAD/usr/share/tmos"
+for library in "$LIBDRM_STAGE/usr/lib64"/libdrm*.so*; do
+  [[ -e $library || -L $library ]] || continue
+  cp -a -- "$library" "$LIBDRM_PAYLOAD/usr/lib64/"
+done
+printf '{"version":"%s","tag":"%s"}\n' "$LIBDRM_VERSION" "$LIBDRM_TAG" \
+  >"$LIBDRM_PAYLOAD/usr/share/tmos/libdrm-build-manifest.json"
+LIBDRM_SDK="$ROOT/libdrm-sdk-$LIBDRM_VERSION"
+rm -rf -- "$LIBDRM_SDK"
+mkdir -p "$LIBDRM_SDK/usr/include" "$LIBDRM_SDK/usr/lib64/pkgconfig"
+cp -a "$LIBDRM_STAGE/usr/include/." "$LIBDRM_SDK/usr/include/"
+cp -a "$LIBDRM_STAGE/usr/lib64"/libdrm*.so* "$LIBDRM_SDK/usr/lib64/"
+for pc in "$LIBDRM_STAGE"/usr/lib64/pkgconfig/*.pc; do
+  [[ -e $pc ]] || continue
+  base="$(basename "$pc")"
+  cp -a "$pc" "$LIBDRM_SDK/usr/lib64/pkgconfig/$base"
+  sed -i "s|^prefix=/usr$|prefix=$LIBDRM_SDK/usr|" "$LIBDRM_SDK/usr/lib64/pkgconfig/$base"
+done
+
 # --- libva (DRM only) ---------------------------------------------------------
 LIBVA_SRC="$ROOT/libva-src-$LIBVA_VERSION"
 LIBVA_BUILD="$ROOT/libva-build-$LIBVA_VERSION"
@@ -44,7 +83,8 @@ LIBVA_STAGE="$ROOT/libva-stage-$LIBVA_VERSION"
 clone_tag https://github.com/intel/libva.git "$LIBVA_VERSION" "$LIBVA_SRC"
 log "building libva $LIBVA_VERSION"
 rm -rf -- "$LIBVA_BUILD" "$LIBVA_STAGE"
-meson setup "$LIBVA_BUILD" "$LIBVA_SRC" \
+PKG_CONFIG_PATH="$LIBDRM_SDK/usr/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
+  meson setup "$LIBVA_BUILD" "$LIBVA_SRC" \
   --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
   -Ddisable_drm=false -Dwith_x11=no -Dwith_glx=no -Dwith_wayland=no -Dwith_win32=no \
   -Denable_docs=false
@@ -61,6 +101,10 @@ for library in libva.so.2 libva-drm.so.2; do
 done
 printf '{"version":"%s","tag":"%s","commit":"%s","drm":true,"x11":false,"glx":false,"wayland":false,"fingerprint":"github-actions"}\n' \
   "$LIBVA_VERSION" "$LIBVA_VERSION" "$LIBVA_COMMIT" >"$LIBVA_PAYLOAD/usr/share/tmos/libva-build-manifest.json"
+for library in "$LIBDRM_PAYLOAD/usr/lib64"/libdrm*.so*; do
+  [[ -e $library || -L $library ]] || continue
+  cp -a -- "$library" "$LIBVA_PAYLOAD/usr/lib64/"
+done
 LIBVA_SDK="$ROOT/libva-sdk-$LIBVA_VERSION"
 rm -rf -- "$LIBVA_SDK"
 mkdir -p "$LIBVA_SDK/usr/include" "$LIBVA_SDK/usr/lib64/pkgconfig"
@@ -88,7 +132,7 @@ FFMPEG_CONFIG=(
 )
 (
   cd "$FFMPEG_SRC"
-  PKG_CONFIG_PATH="$LIBVA_SDK/usr/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
+  PKG_CONFIG_PATH="$LIBVA_SDK/usr/lib64/pkgconfig:$LIBDRM_SDK/usr/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
     ./configure "${FFMPEG_CONFIG[@]}"
   make -j"$JOBS"
   make DESTDIR="$FFMPEG_PAYLOAD" install
@@ -121,7 +165,8 @@ MESA_OPTIONS=(
 if grep -Eq "['\"]gallium-rusticl['\"]" "$MESA_SRC/meson.options" 2>/dev/null; then
   MESA_OPTIONS+=(-Dgallium-rusticl=false)
 fi
-meson setup "$MESA_BUILD" "$MESA_SRC" \
+PKG_CONFIG_PATH="$LIBDRM_SDK/usr/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
+  meson setup "$MESA_BUILD" "$MESA_SRC" \
   --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
   "${MESA_OPTIONS[@]}"
 "$NINJA_BIN" -C "$MESA_BUILD" -j"$JOBS"

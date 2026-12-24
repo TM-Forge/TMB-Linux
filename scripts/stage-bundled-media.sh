@@ -212,7 +212,7 @@ LIBVA_DIR="$(find_libva_dir || true)"
 LIBVA_VERSION=""
 LIBVA_COMMIT=""
 if [[ -n $LIBVA_DIR ]]; then
-  for library in "$LIBVA_DIR"/libva.so* "$LIBVA_DIR"/libva-drm.so*; do
+  for library in "$LIBVA_DIR"/libva.so* "$LIBVA_DIR"/libva-drm.so* "$LIBVA_DIR"/libdrm*.so*; do
     [[ -e $library || -L $library ]] || continue
     cp -a -- "$library" "$OUT/ffmpeg/lib/"
   done

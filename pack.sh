@@ -41,6 +41,8 @@ fi
 rm -rf -- "$RUNTIME/extensions"
 "$ROOT/scripts/install_tmb_desktop.sh" "$RUNTIME" --stage-only
 printf '%s\n' "$VERSION" >"$RUNTIME/APP_VERSION"
+cp -f "$ROOT/install.sh" "$RUNTIME/install.sh"
+chmod 0755 "$RUNTIME/install.sh"
 node "$ROOT/scripts/prepare_app_bundle.cjs" "$RUNTIME" tmb "$VERSION"
 OUT="$APP_OUTPUT_DIR/browser"
 mkdir -p "$OUT"
