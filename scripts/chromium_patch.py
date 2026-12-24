@@ -87,6 +87,27 @@ def patch_locales(path):
     path.write_text(replace_once(text, old, new, "locales create_dir"))
 
 
+def patch_content_browser_visibility(path):
+    text = path.read_text()
+    target = 'source_set("browser") {'
+    if text.count(target) != 1:
+        fail("content browser target missing or ambiguous")
+    start = text.index(target)
+    list_start = text.find("  visibility = [\n", start)
+    list_end = text.find("\n  ]", list_start)
+    if list_start < 0 or list_end < 0 or "\n}" in text[start:list_start]:
+        fail("content browser visibility list missing")
+    block = text[list_start:list_end]
+    anchor = '    "//content/public/browser:browser_sources",'
+    marker = '    "//tma:tma_shell",  # TMS DMA-BUF preview bridge.'
+    if marker in block:
+        return
+    if block.count(anchor) != 1:
+        fail("content browser visibility anchor missing or ambiguous")
+    updated = text[:list_start] + block.replace(anchor, anchor + "\n" + marker, 1) + text[list_end:]
+    path.write_text(updated)
+
+
 def patch_file_select(path):
     text = path.read_text()
     anchor = '    "browser/shell_platform_delegate.h",\n'
@@ -112,6 +133,7 @@ MODES = {
     "shell-pak": patch_shell_pak,
     "locales": patch_locales,
     "file-select": patch_file_select,
+    "content-browser-visibility": patch_content_browser_visibility,
 }
 
 

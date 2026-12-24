@@ -247,11 +247,9 @@ fi
 # grant visibility to just the TMA shell target instead of making it public to
 # arbitrary embedders. This remains a build-only source graft and changes no
 # Chromium codec or capture backend flags.
-if [[ "$_tma_app_id" == "TMS" ]]; then
-  CONTENT_BROWSER_BUILD="$CHROMIUM_SRC/content/browser/BUILD.gn"
-  [[ -f "$CONTENT_BROWSER_BUILD" ]] || die "setup: missing content/browser/BUILD.gn"
-  node "$SCRIPT_DIR/tms_gpu_visibility.cjs" "$CONTENT_BROWSER_BUILD"
-fi
+CONTENT_BROWSER_BUILD="$CHROMIUM_SRC/content/browser/BUILD.gn"
+[[ -f "$CONTENT_BROWSER_BUILD" ]] || die "setup: missing content/browser/BUILD.gn"
+python3 "$SCRIPT_DIR/chromium_patch.py" content-browser-visibility "$CONTENT_BROWSER_BUILD"
 
 # --- drop the expand_directory allowlist a previous setup added ---------------
 # //tma/BUILD.gn used to enumerate tma/resources/ with expand_directory(), and
