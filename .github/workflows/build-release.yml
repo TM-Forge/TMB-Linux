@@ -50,7 +50,11 @@ jobs:
             libxrandr-dev libxxf86vm-dev libxcb1-dev libxcb-dri3-dev libxshmfence-dev \
             libxkbcommon-dev libzstd-dev libexpat1-dev libelf-dev libunwind-dev \
             llvm-dev libclang-dev libvulkan-dev spirv-tools \
-            libglvnd-dev bison flex libxml2-dev python3-mako python3-yaml
+            libglvnd-dev bison flex libxml2-dev python3-mako python3-yaml \
+            libx11-xcb-dev libxcb-glx0-dev libxcb-shm0-dev libxcb-render0-dev \
+            libxcb-randr0-dev libxcb-present-dev libxcb-sync-dev \
+            libxcb-xfixes0-dev libxcb-shape0-dev libxcb-keysyms1-dev \
+            libxkbcommon-x11-dev libwayland-bin glslang-tools
 
       - name: Install newer Meson for Mesa 26.3.2
         run: |
