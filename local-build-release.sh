@@ -70,7 +70,7 @@ log "build finished: $ASSET"
 
 TOKEN=""
 while [[ -z "$TOKEN" ]]; do
-  read -r -s -p "GitHub token for ${GITHUB_ORG}/${GITHUB_REPO} release: " TOKEN
+  read -r -s -p "GitHub token (hidden input) for ${GITHUB_ORG}/${GITHUB_REPO} release: " TOKEN
   printf '\n'
 done
 [[ -n "$TOKEN" ]] || die "GitHub token is required"
@@ -86,7 +86,7 @@ trap cleanup EXIT
 
 http="$(curl -sS -o "$RELEASE_JSON" -w '%{http_code}' "${AUTH[@]}" "$API/releases/tags/$TAG")"
 if [[ "$http" == "404" ]]; then
-  payload="$(python3 -c 'import json,sys; print(json.dumps({"tag_name": sys.argv[1], "name": sys.argv[2], "generate_release_notes": True}))' "$TAG" "${GITHUB_REPO%-Linux} ${APP_NAME} ${VERSION}")"
+  payload="$(python3 -c 'import json,sys; print(json.dumps({"tag_name": sys.argv[1], "name": sys.argv[2], "generate_release_notes": True}))' "$TAG" "${GITHUB_REPO} ${VERSION}")"
   http="$(curl -sS -o "$RELEASE_JSON" -w '%{http_code}' -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d "$payload" "$API/releases")"
   [[ "$http" == "201" ]] || { cat "$RELEASE_JSON" >&2; die "could not create release $TAG (HTTP $http)"; }
 elif [[ "$http" != "200" ]]; then
