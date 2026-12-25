@@ -560,7 +560,7 @@ $edits = [
   [
     "components/translate/core/browser/translate_manager.cc",
     "  FilterForForcedTranslateLanguage(page_language_code, &decision,\n                                  translate_prefs);",
-    "  // TMB: no translate offer, no auto-translate, no omnibox icon. This is\n  // the single choke point every one of those reads, and it is placed\n  // here rather than on the API-key check because the API key can be\n  // re-supplied through the GOOGLE_API_KEY environment variable.\n  decision.PreventAllTriggering();\n  return;\n\n  FilterForForcedTranslateLanguage(page_language_code, &decision,\n                                  translate_prefs);",
+    "  // TMB: no translate offer, no auto-translate, no omnibox icon. This is\n  // the single choke point every one of those reads, and it is placed\n  // here rather than on the API-key check because the API key can be\n  // re-supplied through the GOOGLE_API_KEY environment variable.\n  decision.PreventAllTriggering();\n  return decision;\n\n  FilterForForcedTranslateLanguage(page_language_code, &decision,\n                                  translate_prefs);",
     "// TMB: no translate offer, no auto-translate, no omnibox icon.",
     ""
   ],
