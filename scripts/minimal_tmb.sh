@@ -290,7 +290,6 @@ if ! grep -Fq 'TMB Settings bundle resolves generated resource imports.' "$setti
       print "    # TMB Settings bundle resolves generated resource imports.";
       print "    optimize_webui_excludes = [ \"tmb://resources/mojo/skia/public/mojom/skcolor.mojom-webui.js\", \"tmb://resources/js/cr.js\" ]";
       print "    optimize_webui_external_paths = [";
-      print "      \"chrome://resources|\" + rebase_path(\"$root_gen_dir/ui/webui/resources/tsc\", root_build_dir),";
       print "      \"/shared/settings|\" + rebase_path(\"$root_gen_dir/chrome/browser/resources/settings_shared/tsc\", root_build_dir),";
       print "    ]";
       replacing = 1;
@@ -304,6 +303,9 @@ if ! grep -Fq 'TMB Settings bundle resolves generated resource imports.' "$setti
   ' "$settings_build" > "$work/settings_build"
   copy_changed "$work/settings_build" "$settings_build"
 fi
+# Remove the old generic tmb://resources mapping; bundle_js.gni already adds
+# longer polymer/lit prefixes before the generic resources prefix.
+sed -i '/^[[:space:]]*"tmb:\/\/resources|.*ui\/webui\/resources\/tsc.*,$/d' "$settings_build"
 rollup_plugin="$src/ui/webui/resources/tools/rollup_plugin.mjs"
 need "$rollup_plugin"
 if ! grep -Fq 'TMB rewrites legacy shared-resource imports.' "$rollup_plugin"; then
