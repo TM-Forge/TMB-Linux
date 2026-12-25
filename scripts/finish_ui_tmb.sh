@@ -36,10 +36,22 @@ rewrite() {
 }
 # Remove the systems from the original Languages page, including search views.
 index="$src/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts"
-sed_changed "$index" \
-  '/  <settings-spell-check-page /,/  <\/settings-spell-check-page>/d' \
-  '/  <settings-translate-page /,/  <\/settings-translate-page>/d' \
-  '/<if expr="not is_macosx">/,/<\/if>/d'
+python3 - "$index" <<'PY_LANGS_INDEX'
+import re, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+text = path.read_text()
+text = re.sub(
+    r'\n  <settings-spell-check-page[^>]*>\n  </settings-spell-check-page>\n',
+    '\n', text)
+text = re.sub(
+    r'\n  <settings-translate-page[^>]*>.*?</settings-translate-page>\n',
+    '\n', text, flags=re.S)
+text = re.sub(
+    r'\n<if expr="not is_macosx">\n.*?\n</if>\n',
+    '\n', text, flags=re.S)
+path.write_text(text)
+PY_LANGS_INDEX
 index_ts="$src/chrome/browser/resources/settings/languages_page/languages_page_index.ts"
 sed_changed "$index_ts" \
   "/^import '.\/spell_check_page.js';/d; /^import '.\/translate_page.js';/d; /^import '.\/edit_dictionary_page.js';/d" \
