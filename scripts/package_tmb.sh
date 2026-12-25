@@ -30,7 +30,7 @@ TMB_SRC="${1:-${TMB_SRC:-$HOME/chromium-tmb/src}}"
 TMB_OUT="${2:-${TMB_OUT:-$TMB_SRC/out/TMB}}"
 DIST="${3:-${TMB_DIST:-${TMOS_APP_WORK_ROOT:-$PROJECT_ROOT/../../work/apps}/TMB/browser}}"
 
-[[ -x "$TMB_OUT/chrome" ]] || die "$TMB_OUT/chrome not found; run ./build.sh browser first"
+[[ -x "$TMB_OUT/chrome" ]] || die "$TMB_OUT/chrome not found; run ./build.sh first"
 
 runtime_files=(
   chrome_crashpad_handler

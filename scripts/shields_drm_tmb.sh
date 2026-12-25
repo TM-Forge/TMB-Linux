@@ -287,41 +287,56 @@ class TmbShieldsBubble final : public views::BubbleDialogDelegate {
     SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
     SetShowCloseButton(true);
     SetTitle(u"TMOS Shields");
-    set_fixed_width(360);
+    set_fixed_width(380);
     set_close_on_deactivate(true);
 
-    auto view_contents = std::make_unique<views::View>();
+    auto view_contents = std::make_unique<views::BoxLayoutView>();
     content_ = view_contents.get();
     SetContentsView(std::move(view_contents));
-    content_->SetLayoutManager(std::make_unique<views::FlexLayout>())
-        ->SetOrientation(views::LayoutOrientation::kVertical)
-        .SetCrossAxisAlignment(views::LayoutAlignment::kStretch)
-        .SetInteriorMargin(gfx::Insets(16))
-        .SetCollapseMargins(true);
+    content_->SetOrientation(views::BoxLayout::Orientation::kVertical);
+    content_->SetCrossAxisAlignment(
+        views::BoxLayout::CrossAxisAlignment::kStretch);
+    content_->SetInsideBorderInsets(gfx::Insets(18));
+    content_->SetBetweenChildSpacing(12);
 
-    const std::u16string host = CurrentHost();
-    auto* site = content_->AddChildView(std::make_unique<views::Label>(
-        host, views::style::CONTEXT_LABEL, views::style::STYLE_SECONDARY));
-    site->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    const SkColor card = SkColorSetRGB(0x20, 0x21, 0x26);
+    const SkColor border = SkColorSetRGB(0x58, 0x59, 0x62);
+    const SkColor text = SkColorSetRGB(0xE9, 0xE9, 0xEE);
+    const SkColor muted = SkColorSetRGB(0xC8, 0xC8, 0xCE);
+    const SkColor orange = SkColorSetRGB(0xFF, 0x78, 0x18);
 
     const bool ads = profile_->GetPrefs()->GetBoolean("tmb.shields.adblock");
     const bool tracking =
         profile_->GetPrefs()->GetBoolean("tmb.shields.tracking");
     const bool active = ads || tracking;
-    auto* status = content_->AddChildView(std::make_unique<views::Label>(
+
+    auto* hero = content_->AddChildView(
+        std::make_unique<views::BoxLayoutView>());
+    hero->SetOrientation(views::BoxLayout::Orientation::kVertical);
+    hero->SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kStretch);
+    hero->SetInsideBorderInsets(gfx::Insets(16));
+    hero->SetBetweenChildSpacing(6);
+    hero->SetBackground(views::CreateRoundedRectBackground(card, 0, 1));
+    hero->SetBorder(views::CreateRoundedRectBorder(1, 0, border));
+
+    auto* site = hero->AddChildView(std::make_unique<views::Label>(
+        CurrentHost(), views::style::CONTEXT_LABEL,
+        views::style::STYLE_BODY_2_MEDIUM));
+    site->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    site->SetEnabledColor(text);
+
+    auto* status = hero->AddChildView(std::make_unique<views::Label>(
         active ? u"Protection is on" : u"Protection is paused",
         views::style::CONTEXT_LABEL, views::style::STYLE_BODY_2_MEDIUM));
     status->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    status->SetEnabledColor(active ? orange : muted);
 
-    auto* count_card = content_->AddChildView(
+    auto* count_row = hero->AddChildView(
         std::make_unique<views::BoxLayoutView>());
-    count_card->SetOrientation(views::BoxLayout::Orientation::kVertical);
-    count_card->SetCrossAxisAlignment(
+    count_row->SetOrientation(views::BoxLayout::Orientation::kHorizontal);
+    count_row->SetCrossAxisAlignment(
         views::BoxLayout::CrossAxisAlignment::kCenter);
-    count_card->SetInsideBorderInsets(gfx::Insets(14));
-    count_card->SetBetweenChildSpacing(2);
-    count_card->SetBackground(views::CreateRoundedRectBackground(
-        ui::kColorSysPrimaryContainer, 14));
+    count_row->SetBetweenChildSpacing(8);
 
     content::WebContents* contents = GetActiveContents();
     const auto* helper = contents
@@ -329,15 +344,15 @@ class TmbShieldsBubble final : public views::BubbleDialogDelegate {
         : nullptr;
     const std::uint32_t blocked =
         helper ? helper->blocked_request_count() : 0;
-    auto* count = count_card->AddChildView(std::make_unique<views::Label>(
+    auto* count = count_row->AddChildView(std::make_unique<views::Label>(
         base::NumberToString16(blocked), views::style::CONTEXT_LABEL,
         views::style::STYLE_HEADLINE_2));
-    count->SetHorizontalAlignment(gfx::ALIGN_CENTER);
-    auto* count_label = count_card->AddChildView(
+    count->SetEnabledColor(orange);
+    auto* count_label = count_row->AddChildView(
         std::make_unique<views::Label>(
-            u"ads and trackers blocked on this page",
-            views::style::CONTEXT_LABEL, views::style::STYLE_SECONDARY));
-    count_label->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+            u"ads & trackers blocked", views::style::CONTEXT_LABEL,
+            views::style::STYLE_BODY_2_MEDIUM));
+    count_label->SetEnabledColor(muted);
 
     AddToggleRow(u"Block ads", u"Hide known advertising requests", ads,
         base::BindRepeating(&TmbShieldsBubble::ToggleAds,
@@ -349,6 +364,7 @@ class TmbShieldsBubble final : public views::BubbleDialogDelegate {
     auto* note = content_->AddChildView(std::make_unique<views::Label>(
         u"Changes reload this page to take effect",
         views::style::CONTEXT_LABEL, views::style::STYLE_SECONDARY));
+    note->SetEnabledColor(muted);
     note->SetMultiLine(true);
   }
 
@@ -367,10 +383,18 @@ class TmbShieldsBubble final : public views::BubbleDialogDelegate {
                     std::u16string description,
                     bool enabled,
                     views::Button::PressedCallback callback) {
+    const SkColor card = SkColorSetRGB(0x20, 0x21, 0x26);
+    const SkColor border = SkColorSetRGB(0x58, 0x59, 0x62);
+    const SkColor text = SkColorSetRGB(0xE9, 0xE9, 0xEE);
+    const SkColor muted = SkColorSetRGB(0xC8, 0xC8, 0xCE);
+
     auto row = std::make_unique<views::BoxLayoutView>();
     row->SetOrientation(views::BoxLayout::Orientation::kHorizontal);
     row->SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter);
+    row->SetInsideBorderInsets(gfx::Insets::TLBR(12, 14, 12, 14));
     row->SetBetweenChildSpacing(12);
+    row->SetBackground(views::CreateRoundedRectBackground(card, 0, 1));
+    row->SetBorder(views::CreateRoundedRectBorder(1, 0, border));
 
     auto labels = std::make_unique<views::BoxLayoutView>();
     labels->SetOrientation(views::BoxLayout::Orientation::kVertical);
@@ -378,11 +402,13 @@ class TmbShieldsBubble final : public views::BubbleDialogDelegate {
     auto* title_label = labels->AddChildView(std::make_unique<views::Label>(
         title, views::style::CONTEXT_LABEL, views::style::STYLE_BODY_2_MEDIUM));
     title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    title_label->SetEnabledColor(text);
     auto* description_label =
         labels->AddChildView(std::make_unique<views::Label>(
             description, views::style::CONTEXT_LABEL,
             views::style::STYLE_SECONDARY));
     description_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    description_label->SetEnabledColor(muted);
     description_label->SetMultiLine(true);
     auto* labels_view = row->AddChildView(std::move(labels));
     row->SetFlexForView(labels_view, 1);
@@ -403,7 +429,7 @@ class TmbShieldsBubble final : public views::BubbleDialogDelegate {
 
   raw_ptr<BrowserWindowInterface> browser_;
   raw_ptr<Profile> profile_;
-  raw_ptr<views::View> content_ = nullptr;
+  raw_ptr<views::BoxLayoutView> content_ = nullptr;
 };
 
 class TmbShieldsButton final : public ToolbarButton {

@@ -101,13 +101,13 @@ TMB_OUT="${2:-${TMB_OUT:-$CHROMIUM_SRC/out/TMB}}"
 TMB_TARGET="${TMB_TARGET:-${3:-chrome}}"
 DEPOT_TOOLS="${DEPOT_TOOLS:-$HOME/depot_tools}"
 
-[[ -e "$CHROMIUM_SRC/.gn" ]] || die "no TMB source tree at $CHROMIUM_SRC; run ./build.sh browser new first"
+[[ -e "$CHROMIUM_SRC/.gn" ]] || die "no TMB source tree at $CHROMIUM_SRC; run ./build.sh new first"
 
 # gn comes from depot_tools' shim, which resolves buildtools/linux64/gn
 # relative to the solution directory -- so it has to run from inside src/.
 export PATH="$DEPOT_TOOLS:$PATH"
 
-# Source patching and CDM preparation belong to "browser new". Regenerate the
+# Source patching and CDM preparation belong to `./build.sh new`. Regenerate the
 # product and tab-favicon PNGs on every build, though: those source assets may
 # change independently, and Chromium's resource compiler consumes the PNGs.
 log "Refreshing TMB product icons and white tab favicon"
@@ -130,6 +130,8 @@ node "$SCRIPT_DIR/block_extension_installs_tmb.cjs" "$CHROMIUM_SRC"
 "$SCRIPT_DIR/controls_scrollbars_tmb.sh" "$CHROMIUM_SRC"
 "$SCRIPT_DIR/remove_devtools_tmb.sh" "$CHROMIUM_SRC"
 "$SCRIPT_DIR/tab_modal_position_tmb.sh" "$CHROMIUM_SRC"
+"$SCRIPT_DIR/app_menu_block_tmb.sh" "$CHROMIUM_SRC"
+"$SCRIPT_DIR/omnibox_icons_tmb.sh" "$CHROMIUM_SRC"
 
 # --- GN arguments -------------------------------------------------------------
 # Deliberately short. TMA's 292-line args.gn sweeps every argument that defaults
@@ -393,7 +395,7 @@ else
       ;;
   esac
 fi
-[[ -x "$NINJA" ]] || die "$NINJA not found; run ./build.sh browser new first"
+[[ -x "$NINJA" ]] || die "$NINJA not found; run ./build.sh new first"
 
 log "ninja -C $TMB_OUT -j $jobs $TMB_TARGET (log v$NINJA_LOG_VERSION, $NINJA)"
 tma_tool "$NINJA" -C "$TMB_OUT" -j "$jobs" "$TMB_TARGET"

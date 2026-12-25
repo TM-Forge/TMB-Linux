@@ -121,7 +121,7 @@ elif [[ -e "$SRC_FROM/.gn" ]]; then
   fi
 else
   # A fresh machine has no TMA checkout to copy. Fetch Chromium into the TMB
-  # parent directly so `./build.sh browser` is self-contained; the normal pin,
+  # parent directly so `./build.sh new` is self-contained; the normal pin,
   # gclient sync, and TMB patch steps below then prepare this new source tree.
   log "No source checkout at $SRC_FROM; fetching Chromium into $TMB_PARENT"
   mkdir -p "$TMB_PARENT"
@@ -205,7 +205,7 @@ step_header "TMB UI cleanup and crash prevention"
 step_header "TMB minimal browser and local privacy"
 "$SCRIPT_DIR/minimal_tmb.sh" "$TMB_SRC"
 
-# Apply the remaining source patches during setup (browser new) only.
+# Apply the remaining source patches during setup (`new`) only.
 node "$SCRIPT_DIR/deny_notifications_tmb.cjs" "$TMB_SRC"
 node "$SCRIPT_DIR/mailto_notice_tmb.cjs" "$TMB_SRC"
 node "$SCRIPT_DIR/reload_only_tmb.cjs" "$TMB_SRC"
@@ -226,4 +226,4 @@ step_header "TMB local Widevine preparation"
 step_header "ready"
 field "source" "$TMB_SRC"
 field "pinned" "$(git -C "$TMB_SRC" describe --tags --always 2>/dev/null || echo unknown)"
-field "next" "./build.sh browser"
+field "next" "./build.sh"

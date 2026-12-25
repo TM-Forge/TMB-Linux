@@ -2,45 +2,33 @@
 # Owner: Time And Time Studio
 # Date: 2026-10-09 08:50 +0700
 
-# TMA — one command, no arguments.
+# TMB — Time Mini Browser.
 #
-#   ./build.sh            install deps, fetch pinned Chromium, graft tma/,
-#                         build, then package. Prints every output path.
-#
-# The subcommands below still exist, but nothing needs them:
-#
-#   ./build.sh run        same as above, then launch (Wayland only)
+#   ./build.sh            incremental build and package an existing TMB checkout
+#   ./build.sh new        first-run deps + setup, then build and package TMB
 #   ./build.sh deps       install Fedora packages only
-#   ./build.sh setup      fetch/pin Chromium + graft + gn gen only
-#   ./build.sh build      incremental build of the `tma` target only
-#   ./build.sh browser        build and package an existing TMB checkout
-#   ./build.sh browser new    install deps, clone/setup, build, and stage TMB
-#   ./build.sh package    stage a stripped copy plus its runtime files
-#   ./build.sh clean      drop out/Default, keep the checkout
-#   ./build.sh distclean  drop the checkout and depot_tools as well
-#
-# `browser` is a different program, not a different flag: it builds
-# //chrome:chrome (tabs, address bar, profile, settings) in its own Chromium
-# checkout, then stages the runnable browser in TMOS-data/work/apps/TMB/browser/.
+#   ./build.sh setup      fetch/pin Chromium + TMB patches + gn gen only
+#   ./build.sh build      incremental build of //chrome:chrome only
+#   ./build.sh package    stage and archive the built TMB browser
+#   ./build.sh run        launch the staged TMB browser (Wayland only)
+#   ./build.sh clean      drop out/TMB and staged files, keep the checkout
+#   ./build.sh distclean  drop the TMB checkout and staged files as well
 #
 # The first run is heavy (Chromium source + toolchains + a full compile).
 # After that every step is idempotent: re-running only rebuilds what changed.
 #
 # Environment (all optional):
-#   CHROMIUM_SRC    Chromium src/ directory.  Default: $HOME/chromium/src
-#   DEPOT_TOOLS     depot_tools checkout.     Default: $HOME/depot_tools
-#   TMA_OUT         GN output directory.      Default: <chromium-src>/out/Default
+#   TMB_SRC         TMB Chromium src/ directory. Default: $HOME/chromium-tmb/src
+#   TMB_OUT         GN output directory.          Default: <tmb-src>/out/TMB
+#   DEPOT_TOOLS     depot_tools checkout.          Default: $HOME/depot_tools
 #   CHROMIUM_TAG    Override the tag pinned in CHROMIUM_VERSION
-#   TMA_JOBS        ninja parallelism.        Default: the core count
+#   TMB_JOBS        ninja parallelism.             Default: the core count
 #
 # One flag, accepted on either side of the subcommand:
 #
-#   ./build.sh --jobs 8            the full run, eight at a time
-#   ./build.sh build --jobs 8      the same flag, after the subcommand
-#   ./build.sh --jobs=8 browser    same, written without a space
-#
-# It is lifted out before the subcommand is looked at, so all three are the
-# same call. Without it ninja runs at the core count; see scripts/build_tma.sh.
+#   ./build.sh --jobs 8
+#   ./build.sh new --jobs 8
+#   ./build.sh --jobs=8 new
 
 set -euo pipefail
 
@@ -51,31 +39,24 @@ source "$SCRIPT_DIR/scripts/tma_conf.sh"
 source "$SCRIPT_DIR/scripts/tma_ui.sh"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 TMOS_CLI_SUDO_POLICY=none
-# The no-argument workflow installs its build dependencies before building, so
-# authenticate before the renderer starts. Explicit build/setup/package/run
-# subcommands stay unprivileged unless their own dependency step requires sudo.
+# Only `deps` and first-run `new` need sudo; incremental `./build.sh` stays
+# unprivileged when the build dependencies are already present.
 _sudo_scan=1
-_sudo_action_seen=0
+_sudo_action_seen=1
 while (( _sudo_scan <= $# )); do
   _sudo_arg=${!_sudo_scan}
   case $_sudo_arg in
     --jobs) _sudo_scan=$((_sudo_scan + 2)); continue ;;
     --jobs=*) _sudo_scan=$((_sudo_scan + 1)); continue ;;
-    deps) TMOS_CLI_SUDO_POLICY=required; _sudo_action_seen=1; break ;;
-    browser)
-      _sudo_next=$((_sudo_scan + 1))
-      [[ ${!_sudo_next:-} == new ]] && TMOS_CLI_SUDO_POLICY=required
-      _sudo_action_seen=1
-      break
-      ;;
+    deps|new) TMOS_CLI_SUDO_POLICY=required; _sudo_action_seen=1; break ;;
     build|setup|run|package|clean|distclean) _sudo_action_seen=1; break ;;
     *) TMOS_CLI_SUDO_POLICY=required; _sudo_action_seen=1; break ;;
   esac
 done
 if ((_sudo_action_seen == 0)); then TMOS_CLI_SUDO_POLICY=required; fi
 export TMOS_CLI_SUDO_POLICY
-tma_ui_bootstrap 'TMA BUILD' "$REPO_ROOT" "$SCRIPT_DIR/build.log" "$0" "$@"
-tma_ui_begin 'TMA BUILD'
+tma_ui_bootstrap 'TMB BUILD' "$REPO_ROOT" "$SCRIPT_DIR/build.log" "$0" "$@"
+tma_ui_begin 'TMB BUILD'
 
 # Register the known top-level work before it starts so the parent percentage
 # has a stable denominator. Detail stays nested under the TMA BUILD heading.
@@ -102,11 +83,11 @@ step() {
 }
 finish_step() { tma_plan_done "${TMA_STEP_IDS[TMA_STEP_INDEX-1]}"; }
 
-# Where the build lands.  Kept in sync with TMA_OUT / CHROMIUM_SRC below.
-out_dir() { printf '%s' "${TMA_OUT:-${CHROMIUM_SRC:-$HOME/chromium/src}/out/Default}"; }
+# Where the build lands.  Kept in sync with TMB_OUT / TMB_SRC below.
+out_dir() { printf '%s' "${TMB_OUT:-${TMB_SRC:-$HOME/chromium-tmb/src}/out/TMB}"; }
 
-# Where the staged, stripped copy lands: this repository's build/ directory.
-stage_dir() { printf '%s' "${TMOS_APP_WORK_ROOT:-$SCRIPT_DIR/../../work/apps}/TMA/stage"; }
+# Where the staged, stripped copy lands.
+stage_dir() { printf '%s' "${TMOS_APP_WORK_ROOT:-$SCRIPT_DIR/../../work/apps}/TMB/browser"; }
 
 report() {
   local out pkg app exe
@@ -174,17 +155,8 @@ done
 set -- ${pos_args[@]+"${pos_args[@]}"}
 
 case "${1:-}" in
-  '')
-    register_step '1/4 deps'
-    register_step '2/4 chromium (pinned) + tma'
-    register_step '3/4 build'
-    register_step '4/4 package'
-    ;;
-  deps) register_step 'deps' ;;
-  setup) register_step 'setup' ;;
-  build) register_step 'build' ;;
-  browser)
-    if [[ "${2:-}" == new ]]; then
+  ''|new)
+    if [[ "${1:-}" == new ]]; then
       register_step 'first-run deps'
       register_step 'first-run setup (clone, sync, patch)'
     fi
@@ -194,7 +166,10 @@ case "${1:-}" in
       register_step 'archive browser'
     fi
     ;;
-  run) register_step 'run TMA';;
+  deps) register_step 'deps' ;;
+  setup) register_step 'setup' ;;
+  build) register_step 'build' ;;
+  run) register_step 'run TMB';;
   package) register_step 'package' ;;
   clean) register_step 'remove build outputs' ;;
   distclean) register_step 'remove Chromium checkout and build output' ;;
@@ -202,41 +177,7 @@ esac
 tma_plan_lock
 
 case "${1:-}" in
-  '')
-    step "1/4 deps"
-    scripts/install_deps.sh
-    finish_step
-    step "2/4 chromium (pinned) + tma"
-    scripts/setup_chromium.sh
-    finish_step
-    step "3/4 build"
-    scripts/build_tma.sh ${jobs_args[@]+"${jobs_args[@]}"}
-    finish_step
-    step "4/4 package"
-    scripts/package_tma.sh
-    finish_step
-    report
-    ;;
-  deps)
-    shift
-    step "deps"
-    scripts/install_deps.sh "$@"
-    finish_step
-    ;;
-  setup)
-    shift
-    step "setup"
-    scripts/setup_chromium.sh "$@"
-    finish_step
-    ;;
-  build)
-    shift
-    step "build"
-    scripts/build_tma.sh "$@" ${jobs_args[@]+"${jobs_args[@]}"}
-    finish_step
-    ;;
-  browser)
-    shift
+  ''|new)
     if [[ "${1:-}" == "new" ]]; then
       shift
       step "first-run deps"
@@ -264,31 +205,53 @@ case "${1:-}" in
       finish_step
     fi
     ;;
+  deps)
+    shift
+    step "deps"
+    scripts/install_deps.sh "$@"
+    finish_step
+    ;;
+  setup)
+    shift
+    step "setup"
+    scripts/setup_tmb.sh "$@"
+    finish_step
+    ;;
+  build)
+    shift
+    step "build"
+    scripts/build_tmb.sh "$@" ${jobs_args[@]+"${jobs_args[@]}"}
+    finish_step
+    ;;
   run)
-    step 'run TMA'
-    scripts/run_tma.sh
+    step "run TMB"
+    run_dir="$(stage_dir)"
+    [[ -x "$run_dir/tmb" ]] || { printf 'error: %s/tmb not found; run ./build.sh first\n' "$run_dir" >&2; exit 1; }
+    "$run_dir/tmb" "$@"
     finish_step
     ;;
   package)
     shift
     step "package"
-    scripts/package_tma.sh "$@"
+    package_args=()
+    [[ $# -ge 1 ]] && package_args+=("$1")
+    [[ $# -ge 2 ]] && package_args+=("$2")
+    scripts/package_tmb.sh "${package_args[@]}"
+    ./pack.sh browser
     finish_step
     ;;
   clean)
-    out="${CHROMIUM_SRC:-$HOME/chromium/src}/out/Default"
-    tmb="${TMB_OUT:-${TMB_SRC:-$HOME/chromium-tmb/src}/out/TMB}"
     step "remove build outputs"
-    rm -rf "$out" "$tmb" "$(stage_dir)" "$TMOS_APP_WORK_ROOT/TMB/browser"
+    rm -rf "$(out_dir)" "$(stage_dir)"
     finish_step
     ;;
   distclean)
     step "remove Chromium checkout and build output"
-    rm -rf "${CHROMIUM_SRC:-$HOME/chromium/src}" "${DEPOT_TOOLS:-$HOME/depot_tools}" "$(stage_dir)" "$TMOS_APP_WORK_ROOT/TMB/browser"
+    rm -rf "${TMB_SRC:-$HOME/chromium-tmb/src}" "$(stage_dir)"
     finish_step
     ;;
   *)
-    printf 'usage: %s [--jobs N] [deps|setup|build|browser [new]|run|package|clean|distclean]\n' "$0" >&2
+    printf 'usage: %s [--jobs N] [new|deps|setup|build|run|package|clean|distclean]\n' "$0" >&2
     exit 2
     ;;
 esac

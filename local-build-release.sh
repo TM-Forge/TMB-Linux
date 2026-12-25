@@ -31,8 +31,11 @@ JOBS="${JOBS:-$(nproc)}"
 [[ $JOBS =~ ^[1-9][0-9]*$ ]] || die "JOBS must be a positive integer"
 
 log "building $APP_NAME with $JOBS job(s)"
-chmod +x build.sh pack.sh scripts/*.sh scripts/*.cjs scripts/*.awk
-./build.sh --jobs "$JOBS" browser new
+if [[ -e "${TMB_SRC:-$HOME/chromium-tmb/src}/.gn" ]]; then
+  ./build.sh --jobs "$JOBS"
+else
+  ./build.sh --jobs "$JOBS" new
+fi
 
 VERSION="$(tr -d '[:space:]' < "$REPO_ROOT/APP_VERSION")"
 [[ -n "$VERSION" ]] || die "APP_VERSION is empty"
