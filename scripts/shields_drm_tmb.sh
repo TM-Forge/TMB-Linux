@@ -198,7 +198,11 @@ sed_changed "$factory" \
 if ! grep -Fq 'TmbRequestType(*request)' "$factory"; then
   sed_changed "$factory" \
     's/net::tmb::ShouldBlock(request->url().host(),/net::tmb::ShouldBlock(request->url(),\n          TmbInitiatorHost(*request),/' \
-    's/!request->site_for_cookies().IsFirstParty(request->url()),/!request->site_for_cookies().IsFirstParty(request->url()),\n          TmbRequestType(*request),/'
+    's/!request->site_for_cookies().IsFirstParty(request->url())))/!request->site_for_cookies().IsFirstParty(request->url()),\n          TmbRequestType(*request)))/'
+fi
+if ! grep -Fq 'TmbInitiatorHost(*request)' "$factory" || ! grep -Fq 'TmbRequestType(*request)' "$factory"; then
+  echo 'error: failed to extend TMB privacy filter call' >&2
+  exit 1
 fi
 # Propagate preferences through Mojo to the sandboxed network service.
 mojom="$src/services/network/public/mojom/network_context.mojom"
