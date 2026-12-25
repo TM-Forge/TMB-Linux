@@ -202,6 +202,11 @@ $constants = [
     "tools/polymer/html_to_wrapper.py",
     "        'scheme': 'chrome:' if args.scheme == 'chrome' else '',",
     "        'scheme': 'tmb:' if args.scheme == 'chrome' else '',"
+  ],
+  [
+    "tools/typescript/path_mappings.py",
+    "      else 'chrome:'",
+    "      else 'tmb:'"
   ]
 ];
 TMB_SCHEME_EDITS
