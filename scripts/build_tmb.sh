@@ -170,16 +170,19 @@ enable_webui_generate_code_cache = true
 v8_use_external_startup_data = true
 use_v8_context_snapshot = true
 include_both_v8_snapshots = false
-# Avoid ThinLTO/official build overhead while keeping release optimizations.
-is_official_build = false
-use_thin_lto = false
+# Official release optimization: PGO + ThinLTO + profile-guided code layout.
+is_official_build = true
+use_thin_lto = true
+chrome_pgo_phase = 2
+enable_call_graph_profile_sort = true
+is_cfi = false
+use_cfi_icall = false
 enable_extensions = true
 enable_extensions_core = true
 enable_printing = false
 enable_print_preview = false
 enable_basic_print_dialog = false
 use_cups = false
-chrome_pgo_phase = 0
 
 # --- platform: Wayland only ---------------------------------------------------
 # ozone_auto_platforms=false keeps ozone_platform_x11 out of the graph along
@@ -335,6 +338,21 @@ if [[ -f "$SANITIZERS_GNI" ]]; then
     sed -i 's/_condition = !is_ubsan && !is_wasm && is_clang/_condition = false \&\& !is_ubsan \&\& !is_wasm \&\& is_clang/' "$SANITIZERS_GNI"
   fi
 fi
+
+# PGO (official build) needs the matching Linux browser profile and V8
+# builtins profile before GN can generate the build.
+export PATH="$DEPOT_TOOLS:$PATH"
+log "Ensuring Chromium PGO profile and V8 builtins profile"
+TMB_PGO_TXT="$CHROMIUM_SRC/chrome/build/linux.pgo.txt"
+TMB_PGO_NAME="$(tr -d '[:space:]' < "$TMB_PGO_TXT")"
+if [[ ! -s "$CHROMIUM_SRC/chrome/build/pgo_profiles/$TMB_PGO_NAME" ]]; then
+  python3 "$CHROMIUM_SRC/tools/update_pgo_profiles.py" \
+    --target=linux update \
+    --gs-url-base=chromium-optimization-profiles/pgo_profiles
+fi
+python3 "$CHROMIUM_SRC/v8/tools/builtins-pgo/download_profiles.py" \
+  download --depot-tools "$CHROMIUM_SRC/third_party/depot_tools" \
+  --check-v8-revision --quiet
 
 field_err "gn gen" "$TMB_OUT"
 (cd "$CHROMIUM_SRC" && tma_tool gn gen "$TMB_OUT" --args="$GN_ARGS")
