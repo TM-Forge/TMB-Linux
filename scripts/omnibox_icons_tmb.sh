@@ -34,7 +34,7 @@ if ! grep -Fq 'TMB hides search and default-provider icons in the search field.'
   awk '
     /AutocompleteMatch match = controller\(\)->edit_model\(\)->CurrentMatch\(\);/ {
       print
-      print "  if (controller()->edit_model()->GetText().empty() ||"
+      print "  if (GetText().empty() ||"
       print "      AutocompleteMatch::IsSearchType(match.type)) {"
       print "    // TMB hides search and default-provider icons in the search field."
       print "    return ui::ImageModel();"
@@ -108,7 +108,7 @@ if ! grep -Fq 'TMB hides the search/Bing icon from the search field.' "$location
       print
       print "  if (GetOmniboxController() &&"
       print "      !GetOmniboxController()->edit_model()->ShouldShowCurrentPageIcon() &&"
-      print "      (GetOmniboxController()->edit_model()->GetText().empty() ||"
+      print "      ((omnibox_view_ && omnibox_view_->GetText().empty()) ||"
       print "       AutocompleteMatch::IsSearchType("
       print "           GetOmniboxController()->edit_model()->CurrentMatch().type))) {"
       print "    // TMB hides the search/Bing icon from the search field."
@@ -126,7 +126,7 @@ if ! grep -Fq 'TMB hides the search/Bing icon from the search field.' "$location
       print "  const bool tmb_hide_search_box_icon ="
       print "      GetOmniboxController() &&"
       print "      !GetOmniboxController()->edit_model()->ShouldShowCurrentPageIcon() &&"
-      print "      (GetOmniboxController()->edit_model()->GetText().empty() ||"
+      print "      ((omnibox_view_ && omnibox_view_->GetText().empty()) ||"
       print "       AutocompleteMatch::IsSearchType("
       print "           GetOmniboxController()->edit_model()->CurrentMatch().type));"
       print "  if (tmb_hide_search_box_icon) {"
