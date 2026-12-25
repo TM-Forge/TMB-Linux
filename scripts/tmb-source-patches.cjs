@@ -120,7 +120,7 @@ function disableSplit(root) {
       if (end < 0) throw new Error(`split function end is missing: ${signature}`);
       const statements = signature.startsWith('void NewSplitTab')
         ? '  static_cast<void>(browser);\n  static_cast<void>(layout);\n  static_cast<void>(source);\n'
-        : '  static_cast<void>(context_index);\n  static_cast<void>(layout);\n';
+        : '  static_cast<void>(context_tab);\n  static_cast<void>(layout);\n';
       s = s.slice(0, body) + statements + '  // TMB removes split view.\n' + s.slice(end);
     }
     return s.replace('  // TMB removes split view.\n\n}', '  // TMB removes split view.\n}');
