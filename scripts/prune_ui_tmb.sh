@@ -212,6 +212,7 @@ replace_block "$ntp_load_data" '"searchboxShowComposeEntrypoint",' '  dict.Set("
 if grep -Fq 'auto* service = AimEligibilityServiceFactory::GetForProfile(profile);' "$ntp_load_data"; then
   sed -i '/  auto[*] service = AimEligibilityServiceFactory::GetForProfile(profile);/{N;s/.*/  \/\/ TMB has no AI eligibility.\n  bool aim_eligible = false;/;}' "$ntp_load_data"
 fi
+sed -i 's/service ? service->GetLhsRailConfig() : nullptr;/nullptr;/' "$ntp_load_data"
 replace_block "$ntp_load_data" '"ntpRealboxDynamicAiModeButton",' '  dict.Set("ntpRealboxDynamicAiModeButton", false);'
 replace_block "$ntp_load_data" '"searchboxShowComposebox",' '  dict.Set("searchboxShowComposebox", false);'
 replace_block "$ntp_load_data" '"composeboxPersistentAimButton",' '  dict.Set("composeboxPersistentAimButton", false);'
