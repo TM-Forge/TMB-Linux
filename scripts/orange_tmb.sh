@@ -213,7 +213,7 @@ TabStyle::TabColors TabStyle::CalculateTargetColors(
   // TMB uses dark text and icons on orange tab hover backgrounds.
   const SkColor foreground_color =
       hovered ? color_provider->GetColor(kColorToolbarButtonIconHovered)
-              : GetTabForegroundColor(apparently_active, frame_active,
+              : GetTabForegroundColor(apparently_active, hovered, frame_active,
                                       color_provider);
   const SkColor background_color =
       GetTabBackgroundColor(state, hovered, frame_active, color_provider);
