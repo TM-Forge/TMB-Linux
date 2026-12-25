@@ -84,6 +84,7 @@ if ! grep -Fq 'TMB omits the redundant secure-connection row.' "$page_info"; the
 fi
 sed_changed "$src/chrome/browser/ui/views/page_info/page_info_main_view.h" \
   '/  \/\/ The button that opens the "Connection" subpage\./,+2d'
+sed_changed "$page_info" '/^  connection_button_ = nullptr;$/d'
 if ! grep -Fq 'TMB hides an empty secure-information container.' "$page_info"; then
   sed_changed "$page_info" '/  security_container_view_->RemoveAllChildViews();/a\  // TMB hides an empty secure-information container.\n  security_container_view_->SetVisible(\n      identity_info.safe_browsing_status ==\n          PageInfo::SAFE_BROWSING_STATUS_WARNABLE_SUSPICIOUS_SITE ||\n      security_description->summary_style != SecuritySummaryColor::GREEN);'
 fi
