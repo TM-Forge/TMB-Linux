@@ -60,5 +60,5 @@ cat "$root/assets/tmb/nav_hover_contrast.css" >> "$work/nav.css"
 copy_changed "$work/nav.css" "$nav"
 # Respect branded button colors when a caller supplies a custom background.
 button="$src/ui/views/controls/button/md_text_button.cc"
-edit "$button" -e 's/if (style_ == ui::ButtonStyle::kProminent \&\& GetState() != STATE_DISABLED) {/if (style_ == ui::ButtonStyle::kProminent \&\& GetState() != STATE_DISABLED \&\&\n      !bg_color_override_ \&\& !bg_color_id_override_) {/'
+edit "$button" -e 's/if (style_ == ui::ButtonStyle::kProminent \&\& GetState() != STATE_DISABLED) {/if (style_ == ui::ButtonStyle::kProminent \&\& GetState() != STATE_DISABLED \&\&\n      !bg_color_override_) {/'
 printf 'TMB contrasting button, menu, toolbar and navigation states applied.\n'
