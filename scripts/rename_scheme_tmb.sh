@@ -275,6 +275,16 @@ find . "${find_skip[@]}" -type f "${find_names[@]}" "${find_not[@]}" \
 
 after=$(count_hits)
 
+# components/policy/resources/webui/test is shipped by the production policy
+# WebUI target, so it must follow tmb:// despite living under test/.
+policy_test_dir="$CHROMIUM_SRC/components/policy/resources/webui/test"
+if [[ -d "$policy_test_dir" ]]; then
+  find "$policy_test_dir" -type f \
+    \( -name '*.ts' -o -name '*.css' -o -name '*.html' -o -name '*.js' \
+       -o -name '*.mjs' -o -name '*.json' \) \
+    -print0 2>/dev/null | xargs -0 -r sed -i 's|chrome://|tmb://|g' || true
+fi
+
 field_err "scheme" "files rewritten $before -> $((before - after))"
 
 # --- the build's own view of the scheme ---------------------------------------
