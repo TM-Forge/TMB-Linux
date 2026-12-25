@@ -17,31 +17,9 @@ source /etc/os-release
 [[ ${ID:-} == "fedora" ]] || die "this script supports Fedora only (detected ${PRETTY_NAME:-unknown})"
 command -v dnf >/dev/null || die "dnf is required"
 
-SUDO=()
-if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
-  command -v sudo >/dev/null || die "sudo is required when running as a non-root user"
-  SUDO=(sudo)
-fi
-
-FEDORA_PACKAGES=(
-  git curl wget ca-certificates tar xz unzip which findutils
-  python3 python3-pip perl
-  gcc gcc-c++ make binutils pkgconf-pkg-config
-  ninja-build meson cmake flex bison
-  librsvg2-tools patchelf
-  nodejs npm
-  openssl-devel zlib-devel expat-devel elfutils-libelf-devel libunwind-devel
-  nss-devel nspr-devel dbus-devel
-  libva-devel libdrm-devel vulkan-loader-devel mesa-libgbm-devel
-  wayland-devel wayland-protocols-devel libxkbcommon-devel
-  libX11-devel libXext-devel libXfixes-devel libXrandr-devel
-  libXcomposite-devel libXdamage-devel libXcursor-devel libXi-devel
-  libXtst-devel libxcb-devel
-  alsa-lib-devel fontconfig-devel freetype-devel
-)
-
-log "installing Fedora build dependencies"
-"${SUDO[@]}" dnf install -y "${FEDORA_PACKAGES[@]}"
+# build.sh installs only the missing Fedora build dependencies through
+# scripts/install_deps.sh; when all required packages are present it skips
+# sudo entirely.
 
 # Local build staging inside the repository. Dependency binaries/releases are
 # always fetched from GitHub by the app scripts themselves.
