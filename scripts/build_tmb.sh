@@ -148,6 +148,12 @@ use_siso = false
 is_debug = false
 symbol_level = 0
 blink_symbol_level = 0
+# CI speed: skip Chromium's clang analysis plugins and stack auto-init.
+clang_use_chrome_plugins = false
+clang_use_raw_ptr_plugin = false
+clang_use_unsafe_buffers_plugin = false
+init_stack_vars = false
+treat_warnings_as_errors = false
 # Avoid ThinLTO/official build overhead so Chrome fits the 6-hour CI limit.
 is_official_build = false
 use_thin_lto = false
@@ -304,6 +310,15 @@ EOF
 )
 
 mkdir -p "$TMB_OUT"
+
+# Drop the UBSan hardening configs Chromium adds to every target by default.
+# They slow down compilation significantly and are not needed for TMB.
+BUILDCONFIG="$CHROMIUM_SRC/build/config/BUILDCONFIG.gn"
+if [[ -f "$BUILDCONFIG" ]]; then
+  for cfg in sanitize_c_array_bounds sanitize_return sanitize_unreachable; do
+    sed -i "/^  \"\/\/build\/config\/compiler:${cfg}\",\$/d" "$BUILDCONFIG"
+  done
+fi
 
 field_err "gn gen" "$TMB_OUT"
 (cd "$CHROMIUM_SRC" && tma_tool gn gen "$TMB_OUT" --args="$GN_ARGS")
