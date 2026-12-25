@@ -112,7 +112,7 @@ function patchInternal(root) {
     const start=controller.indexOf('bool AutocompleteController::ShouldRunProvider(');
     const anchor='  if (!provider || input_.IsZeroSuggest()) return false;'; const at=controller.indexOf(anchor,start);
     if(start<0||at<0) throw new Error('ShouldRunProvider anchor changed');
-    const guard=`\n  // ${controllerMarker}\n  // or saved-history matches.\n  if (base::StartsWith(input_.text(), u"tmb://",\n                       base::CompareCase::INSENSITIVE_ASCII)) {\n    return provider->type() == AutocompleteProvider::TYPE_BUILTIN;\n  }`;
+    const guard=`\n  // ${controllerMarker}\n  // or saved-history matches.\n  if (base::StartsWith(input_.text(), u"tmb://",\n                       base::CompareCase::INSENSITIVE_ASCII)) {\n    return provider->type() == AutocompleteProvider::Type::kBuiltin;\n  }`;
     controller=controller.slice(0,at+anchor.length)+guard+controller.slice(at+anchor.length); write(root,controllerRel,controller);
   }
   const builtinRel='components/omnibox/browser/builtin_provider.cc'; let builtin=read(root,builtinRel);

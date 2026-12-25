@@ -197,21 +197,21 @@ cat > "$work/providers" <<'CPP'
   // TMB has no unsolicited omnibox suggestions or removed-feature providers.
   if (!provider || input_.IsZeroSuggest()) return false;
   switch (provider->type()) {
-    case AutocompleteProvider::TYPE_BOOKMARK:
-    case AutocompleteProvider::TYPE_ZERO_SUGGEST:
-    case AutocompleteProvider::TYPE_ZERO_SUGGEST_LOCAL_HISTORY:
-    case AutocompleteProvider::TYPE_QUERY_TILE:
-    case AutocompleteProvider::TYPE_MOST_VISITED_SITES:
-    case AutocompleteProvider::TYPE_DOCUMENT:
-    case AutocompleteProvider::TYPE_ON_DEVICE_HEAD:
-    case AutocompleteProvider::TYPE_HISTORY_CLUSTER_PROVIDER:
-    case AutocompleteProvider::TYPE_FEATURED_SEARCH:
-    case AutocompleteProvider::TYPE_HISTORY_EMBEDDINGS:
-    case AutocompleteProvider::TYPE_ENTERPRISE_SEARCH_AGGREGATOR:
-    case AutocompleteProvider::TYPE_UNSCOPED_EXTENSION:
-    case AutocompleteProvider::TYPE_CONTEXTUAL_SEARCH:
-    case AutocompleteProvider::TYPE_TAB_GROUP:
-    case AutocompleteProvider::TYPE_CROSS_DEVICE_TAB:
+    case AutocompleteProvider::Type::kBookmark:
+    case AutocompleteProvider::Type::kZeroSuggest:
+    case AutocompleteProvider::Type::kZeroSuggestLocalHistory:
+    case AutocompleteProvider::Type::kQueryTile:
+    case AutocompleteProvider::Type::kMostVisitedSites:
+    case AutocompleteProvider::Type::kDocument:
+    case AutocompleteProvider::Type::kOnDeviceHead:
+    case AutocompleteProvider::Type::kHistoryClusterProvider:
+    case AutocompleteProvider::Type::kFeaturedSearch:
+    case AutocompleteProvider::Type::kHistoryEmbeddings:
+    case AutocompleteProvider::Type::kEnterpriseSearchAggregator:
+    case AutocompleteProvider::Type::kUnscopedExtension:
+    case AutocompleteProvider::Type::kContextualSearch:
+    case AutocompleteProvider::Type::kTabGroup:
+    case AutocompleteProvider::Type::kCrossDeviceTab:
       return false;
     default: break;
   }
