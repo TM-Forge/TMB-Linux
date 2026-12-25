@@ -297,8 +297,22 @@ class TmbPortExceptionsHandler final : public content::WebUIMessageHandler {
 
 }  // namespace
 
+namespace settings {
+
 CPP
   patch_block "$settings" 'class TmbPortExceptionsHandler final'
+fi
+if ! grep -Fq '^namespace settings {$' "$settings"; then
+  python3 - "$settings" <<'PY_NS'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+marker = '}  // namespace\n\n\nnamespace {\n\nstd::string_view GetAiSettingsSection('
+repl = '}  // namespace\n\nnamespace settings {\n\nnamespace {\n\nstd::string_view GetAiSettingsSection('
+if marker in s:
+    p.write_text(s.replace(marker, repl, 1))
+PY_NS
 fi
 
 # Replace the whole Add handler so older trees (URL + port form) and fresh
