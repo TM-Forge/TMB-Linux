@@ -316,6 +316,9 @@ fi
 if ! grep -Fq '#include "ui/color/color_recipe.h"' "$mixers"; then
   sed_changed "$mixers" '/#include "ui\/color\/color_mixer.h"/a\#include "ui/color/color_recipe.h"'
 fi
+if ! grep -Fq '#include "chrome/browser/ui/color/chrome_color_id.h"' "$mixers"; then
+  sed_changed "$mixers" '/#include "chrome\/browser\/ui\/color\/chrome_color_mixers.h"/a\#include "chrome/browser/ui/color/chrome_color_id.h"'
+fi
 cat > "$work/palette" <<'CPP'
   // TMB final dark/orange colors override OS and stored theme colors.
   ui::ColorMixer& tmb = provider->AddMixer();
