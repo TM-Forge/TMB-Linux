@@ -75,7 +75,7 @@ void SpellcheckHunspellDictionary::DownloadDictionary(GURL) {
 CPP
 rewrite "$src/chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc" 'void SpellcheckHunspellDictionary::DownloadDictionary(GURL url) {' 'TMB has no dictionary downloader, including retry paths.' "$work/download"
 # The menu owns its SVG, so it does not depend on a missing iconset registration.
-menu="$src/chrome/browser/resources/settings/settings_menu/settings_menu.html"
+menu="$src/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts"
 sed_changed "$menu" \
   's/#about-menu > cr-icon /#about-menu > svg /' \
   '/          <cr-icon icon="settings:chrome-product"><\/cr-icon>/c\          <svg width="20" height="20" viewBox="0 0 375 375"\n              aria-hidden="true" focusable="false">\n            <g fill="currentColor">\n              <path d="M43 43h289v45H209v244h-42V88H43z"></path>\n              <path d="M43 131h289v45H85v36h124v45H85v35h247v45H43z"></path>\n            </g>\n          </svg>'

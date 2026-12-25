@@ -304,13 +304,11 @@ function patchRestore(root) {
   body=body.replace(old,`  // ${marker}\n  return SessionStartupPref::LAST;`); write(root,rel,text.slice(0,at)+body+text.slice(end));
 }
 function patchDarkContent(root) {
-  const rel='ui/linux/dark_mode_manager_linux.cc'; let text=read(root,rel);
-  const old=`  // TMB forwards the portal color scheme to web content.\n  // This keeps prefers-color-scheme (including site-selected favicons) aligned\n  // with the desktop when the browser is built without a native toolkit.\n  if (linux_ui_themes_->empty()) {\n    NativeTheme::SetPreferredColorSchemeOverride(\n        color_scheme == NativeTheme::PreferredColorScheme::kNoPreference\n            ? std::nullopt\n            : std::make_optional(color_scheme));\n  }\n\n`;
-  text=text.replace(old,'');
+  const rel='ui/linux/portal_settings_linux.cc'; let text=read(root,rel);
   const marker='TMB locks web content to the dark color scheme';
   if(!text.includes(marker)) {
     const anchor=`      settings_proxy_(bus_->GetObjectProxy(\n          kFreedesktopSettingsService,\n          dbus::ObjectPath(kFreedesktopSettingsObjectPath))) {\n`;
-    if(!text.includes(anchor)) throw new Error(`Linux dark-mode manager constructor not found in ${file(root,rel)}`);
+    if(!text.includes(anchor)) throw new Error(`Linux portal-settings constructor not found in ${file(root,rel)}`);
     text=text.replace(anchor,`${anchor}  // ${marker}.\n  // Send a fixed choice without reading the desktop color-scheme preference.\n  if (linux_ui_themes_->empty()) {\n    NativeTheme::SetPreferredColorSchemeOverride(\n        NativeTheme::PreferredColorScheme::kDark);\n    return;\n  }\n`);
   }
   write(root,rel,text);
@@ -366,7 +364,7 @@ function patchTabClosing(root) {
   once(header,'  base::OneShotTimer touch_resize_timer_;\n','  base::OneShotTimer touch_resize_timer_;\n  // Re-expand tabs shortly after the last mouse-driven close.\n  base::OneShotTimer mouse_resize_timer_;\n','mouse_resize_timer_');
   once(source,'constexpr auto kTouchResizeLayoutTime = base::Seconds(2);\n','constexpr auto kTouchResizeLayoutTime = base::Seconds(2);\nconstexpr auto kMouseResizeLayoutTime = base::Milliseconds(500);\n','kMouseResizeLayoutTime');
   once(source,'  touch_resize_timer_.Stop();\n  if (source == CloseTabSource::kFromTouch) {','  touch_resize_timer_.Stop();\n  mouse_resize_timer_.Stop();\n  if (source == CloseTabSource::kFromTouch) {','  mouse_resize_timer_.Stop();\n  if (source == CloseTabSource::kFromTouch)');
-  once(source,'  touch_resize_timer_.Stop();\n  InvalidateLayout();','  touch_resize_timer_.Stop();\n  mouse_resize_timer_.Stop();\n  InvalidateLayout();','  mouse_resize_timer_.Stop();\n  InvalidateLayout();');
+  once(source,'  touch_resize_timer_.Stop();\n  auto allow_animation = root_node_->GetController()->ScopedAnimateLayout();\n  InvalidateLayout();','  touch_resize_timer_.Stop();\n  mouse_resize_timer_.Stop();\n  auto allow_animation = root_node_->GetController()->ScopedAnimateLayout();\n  InvalidateLayout();','  mouse_resize_timer_.Stop();\n  auto allow_animation = root_node_->GetController()->ScopedAnimateLayout();');
   once(source,'  SetOverrideAvailableWidth(new_override);\n}','  SetOverrideAvailableWidth(new_override);\n  if (!touch_resize_timer_.IsRunning()) {\n    mouse_resize_timer_.Start(\n        FROM_HERE, kMouseResizeLayoutTime,\n        base::BindOnce(&HorizontalTabClosingHelper::ExitTabClosingMode,\n                       base::Unretained(this)));\n  }\n}','kMouseResizeLayoutTime,\n        base::BindOnce(&HorizontalTabClosingHelper::ExitTabClosingMode');
 }
 function patchQr(root) {

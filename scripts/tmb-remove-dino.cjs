@@ -107,11 +107,11 @@ function removeOmniboxGameStrings(s) {
 }
 function patchLocalizedError(s, file) {
   const marker = '// TMB removes offline dinosaur gameplay.';
-  if (s.includes(marker)) return s.replace(/^const char kChromeUIScheme\[\] = "tmb";\n/gm, '');
+  if (s.includes(marker)) return s.replace(/^const char kChromeUIScheme\[\] = "(?:chrome|tmb)";\n/gm, '');
   s = subOnce(s, /^#include "components\/error_page\/common\/alt_game_images\.h"\n/m, '', file, 'alternative game image include');
   s = s.replace('#include "base/command_line.h"\n', '').replace('#include "components/error_page/common/error_page_switches.h"\n', '');
   s = subOnce(s, /^const char kChromeUIDinoHost\[\] = "dino";\n/m, '', file, 'game URL host');
-  s = s.replace(/^const char kChromeUIScheme\[\] = "tmb";\n/gm, '');
+  s = s.replace(/^const char kChromeUIScheme\[\] = "(?:chrome|tmb)";\n/gm, '');
   s = subOnce(s, /  if \(result\.is_offline_error\) \{[\s\S]*?\n  \}\n\n  webui::SetLoadTimeDataDefaults/m, '  ' + marker + '\n  webui::SetLoadTimeDataDefaults', file, 'offline game load-time data');
   s = subOnce(s, /  bool show_game_instructions = failed_url\.GetHost\(\) == kChromeUIDinoHost &&\n                                failed_url\.GetScheme\(\) == kChromeUIScheme;\n\n/, '', file, 'game URL test');
   s = subOnce(s, /  int msg_id = show_game_instructions \? IDS_ERRORPAGES_GAME_INSTRUCTIONS\n                                      : options\.heading_resource_id;/, '  int msg_id = options.heading_resource_id;', file, 'game-specific error heading');
@@ -121,10 +121,9 @@ function patchLocalizedError(s, file) {
 }
 function patchBrowserNetErrorHelperH(s) {
   const marker = '// TMB removes offline dinosaur high-score support.';
-  if (s.includes(marker)) return s;
   s = s.replace('#include "chrome/common/network_easter_egg.mojom.h"\n', '')
-    .replace('      public chrome::mojom::NetworkDiagnostics,\n      public chrome::mojom::NetworkEasterEgg {',
-             '      public chrome::mojom::NetworkDiagnostics {');
+    .replace(/,\n\s*public chrome::mojom::NetworkEasterEgg(?=\s*\{)/, '');
+  if (s.includes(marker)) return s;
   s = subOnce(s, /  static void BindNetworkEasterEgg\([\s\S]*?\n      content::RenderFrameHost\* rfh\);\n/m, '', 'net_error_tab_helper.h', 'high-score binder declaration');
   s = subOnce(s, /  content::RenderFrameHostReceiverSet<chrome::mojom::NetworkEasterEgg>&\n  network_easter_egg_receivers_for_testing\(\) \{[\s\S]*?\n  \}\n/m, '', 'net_error_tab_helper.h', 'high-score test accessor');
   s = subOnce(s, /  \/\/ chrome::mojom::NetworkEasterEgg:\n  void GetHighScore\(GetHighScoreCallback callback\) override;\n  void UpdateHighScore\(uint32_t high_score\) override;\n  void ResetHighScore\(\) override;\n\n/m, '', 'net_error_tab_helper.h', 'high-score overrides');
@@ -135,7 +134,9 @@ function patchBrowserNetErrorHelperH(s) {
 function patchBrowserNetErrorHelperCc(s) {
   const marker = '// TMB removes offline dinosaur high-score support.';
   if (s.includes(marker)) return s;
-  s = subOnce(s, /bool IsValidEasterEggTarget\(content::RenderFrameHost& target_frame\) \{[\s\S]*?\n\}\n\n/m, '', 'net_error_tab_helper.cc', 'high-score target validation');
+  if (s.includes('bool IsValidEasterEggTarget(')) {
+    s = subOnce(s, /bool IsValidEasterEggTarget\(content::RenderFrameHost& target_frame\) \{[\s\S]*?\n\}\n\n/m, '', 'net_error_tab_helper.cc', 'high-score target validation');
+  }
   s = subOnce(s, /\/\/ static\nvoid NetErrorTabHelper::BindNetworkEasterEgg\([\s\S]*?\n\}\n\n/m, '', 'net_error_tab_helper.cc', 'high-score interface binding');
   s = subOnce(s, /  prefs->RegisterIntegerPref\(prefs::kNetworkEasterEggHighScore, 0,\n                             user_prefs::PrefRegistrySyncable::SYNCABLE_PREF\);\n/m, '', 'net_error_tab_helper.cc', 'high-score pref registration');
   s = subOnce(s, /  easter_egg_high_score_\.Init\(prefs::kNetworkEasterEggHighScore,\n                              profile->GetPrefs\(\)\);\n/m, '', 'net_error_tab_helper.cc', 'high-score pref initialization');
@@ -206,7 +207,7 @@ function patchChromeContentBrowserClient(s) {
   if (s.includes(marker)) return s;
   s = subOnce(s, /  static const char\* const kDinosaurEasterEggSwitches\[\] = \{[\s\S]*?\n  command_line->CopySwitchesFrom\(browser_command_line,\n                                 kDinosaurEasterEggSwitches\);\n/m, marker + '\n', 'chrome_content_browser_client.cc', 'child game switch forwarding');
   s = s.replace('#include "components/error_page/common/error_page_switches.h"\n', '');
-  return subOnce(s, /      if \(prefs->HasPrefPath\(prefs::kAllowDinosaurEasterEgg\) &&\n          !prefs->GetBoolean\(prefs::kAllowDinosaurEasterEgg\)\) \{\n        command_line->AppendSwitch\(\n            error_page::switches::kDisableDinosaurEasterEgg\);\n      \}\n\n/m, '', 'chrome_content_browser_client.cc', 'game policy switch forwarding');
+  return subOnce(s, /  if \(prefs->HasPrefPath\(prefs::kAllowDinosaurEasterEgg\) &&\n      !prefs->GetBoolean\(prefs::kAllowDinosaurEasterEgg\)\) \{\n    command_line->AppendSwitch\(\n?\s*error_page::switches::kDisableDinosaurEasterEgg\);\n  \}\n\n/m, '', 'chrome_content_browser_client.cc', 'game policy switch forwarding');
 }
 function patchErrorPageBuild(s) {
   const marker = '# TMB removes the offline dinosaur alternate game images.';
@@ -245,7 +246,7 @@ function patchPageControllerCc(s) {
   const marker = '// TMB removes offline dinosaur page-controller methods.';
   if (s.includes(marker)) return s;
   s = subOnce(s, /bool NetErrorPageController::TrackEasterEgg\(\) \{[\s\S]*?\n\}\n\nbool NetErrorPageController::UpdateEasterEggHighScore\(int high_score\) \{[\s\S]*?\n\}\n\nbool NetErrorPageController::ResetEasterEggHighScore\(\) \{[\s\S]*?\n\}\n\n/m, '', 'net_error_page_controller.cc', 'page-controller high-score implementations');
-  s = subOnce(s, /      \.SetMethod\("trackEasterEgg", &NetErrorPageController::TrackEasterEgg\)\n      \.SetMethod\("updateEasterEggHighScore",\n                 &NetErrorPageController::UpdateEasterEggHighScore\)\n      \.SetMethod\("resetEasterEggHighScore",\n                 &NetErrorPageController::ResetEasterEggHighScore\)\n/m, '', 'net_error_page_controller.cc', 'page-controller high-score JS bindings');
+  s = subOnce(s, /      \.SetMethod<&NetErrorPageController::TrackEasterEgg>\("trackEasterEgg"\)\n      \.SetMethod<&NetErrorPageController::UpdateEasterEggHighScore>\(\n          "updateEasterEggHighScore"\)\n      \.SetMethod<&NetErrorPageController::ResetEasterEggHighScore>\(\n          "resetEasterEggHighScore"\)\n/m, '', 'net_error_page_controller.cc', 'page-controller high-score JS bindings');
   return s + '\n' + marker + '\n';
 }
 function patchRendererNetErrorHelperH(s) {

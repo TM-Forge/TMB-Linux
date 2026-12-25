@@ -16,7 +16,6 @@ for spec in \
   'content/public/common/url_constants.h|kChromeUIScheme[] = "tmb"' \
   'components/url_formatter/url_fixer.cc|kChromeUIScheme[] = "tmb"' \
   'components/ukm/scheme_constants.cc|kChromeUIScheme[] = "tmb"' \
-  'components/error_page/common/localized_error.cc|kChromeUIScheme[] = "tmb"' \
   'components/content_settings/core/browser/content_settings_utils.h|kChromeUIScheme[] = "tmb"' \
   'third_party/blink/renderer/platform/weborigin/security_origin.cc|protocol_ == "tmb"'; do
   rel=${spec%%|*}

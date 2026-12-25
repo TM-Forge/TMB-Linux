@@ -178,18 +178,23 @@ open(path, 'w').write(text)
 PY
 
 cat > "$work/anchor" <<'CPP'
-  Profile* profile = Profile::FromBrowserContext(browser_context);
-  DCHECK(profile);
+  if (profile->IsTopChromeWebUIProfile()) {
+    return result;
+  }
 
   ChromeNavigationUIData* chrome_navigation_ui_data =
+      static_cast<ChromeNavigationUIData*>(navigation_ui_data);
 CPP
 cat > "$work/body" <<'CPP'
-  Profile* profile = Profile::FromBrowserContext(browser_context);
-  DCHECK(profile);
+  if (profile->IsTopChromeWebUIProfile()) {
+    return result;
+  }
+
   result.push_back(
       std::make_unique<TmbNonstandardPortThrottle>(profile->GetPrefs()));
 
   ChromeNavigationUIData* chrome_navigation_ui_data =
+      static_cast<ChromeNavigationUIData*>(navigation_ui_data);
 CPP
 patch_block "$client" 'std::make_unique<TmbNonstandardPortThrottle>(profile->GetPrefs())'
 
@@ -450,7 +455,7 @@ path, body_path = sys.argv[1], sys.argv[2]
 text = open(path).read()
 body = open(body_path).read().rstrip('\n') + '\n'
 start = text.find('  private initializeTmbPortExceptions_() {')
-anchor = '  private beforeNextRenderPromise_(): Promise<void> {'
+anchor = '  private onInSearchModeChanged_(inSearchMode: boolean) {'
 if start >= 0:
     end = text.find(anchor, start)
     if end < 0:
@@ -511,37 +516,36 @@ else:
 open(path, 'w').write(text)
 PY
 
-menu="$src/chrome/browser/resources/settings/settings_menu/settings_menu.html"
+menu="$src/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts"
 cat > "$work/anchor" <<'HTML'
-        <a role="menuitem" id="about-menu" href="/help"
+    <a role="menuitem" id="about-menu" href="/help" class="cr-nav-menu-item">
 HTML
 cat > "$work/body" <<'HTML'
-        <a role="menuitem" id="tmb-pages-menu" href="/tmbPages"
-            class="cr-nav-menu-item">
-          <cr-icon icon="settings:search"></cr-icon>
-          TMB pages
-          <cr-ripple></cr-ripple>
-        </a>
-        <a role="menuitem" id="tmb-ports-menu" href="/allowedPorts"
-            class="cr-nav-menu-item">
-          <cr-icon icon="settings:security"></cr-icon>
-          Allowed URL
-          <cr-ripple></cr-ripple>
-        </a>
-        <a role="menuitem" id="about-menu" href="/help"
+    <a role="menuitem" id="tmb-pages-menu" href="/tmbPages"
+        class="cr-nav-menu-item">
+      <cr-icon icon="settings:search"></cr-icon>
+      TMB pages
+      <cr-ripple></cr-ripple>
+    </a>
+    <a role="menuitem" id="tmb-ports-menu" href="/allowedPorts" class="cr-nav-menu-item">
+      <cr-icon icon="settings:security"></cr-icon>
+      Allowed URL
+      <cr-ripple></cr-ripple>
+    </a>
+    <a role="menuitem" id="about-menu" href="/help" class="cr-nav-menu-item">
 HTML
 patch_block "$menu" 'id="tmb-pages-menu"'
 cat > "$work/anchor" <<'HTML'
-        <a role="menuitem" id="tmb-ports-menu" href="/allowedPorts"
+    <a role="menuitem" id="tmb-ports-menu" href="/allowedPorts" class="cr-nav-menu-item">
 HTML
 cat > "$work/body" <<'HTML'
-        <a role="menuitem" id="tmb-locked-settings-menu" href="/lockedSettings"
-            class="cr-nav-menu-item">
-          <cr-icon icon="settings:security"></cr-icon>
-          Locked settings
-          <cr-ripple></cr-ripple>
-        </a>
-        <a role="menuitem" id="tmb-ports-menu" href="/allowedPorts"
+    <a role="menuitem" id="tmb-locked-settings-menu" href="/lockedSettings"
+        class="cr-nav-menu-item">
+      <cr-icon icon="settings:security"></cr-icon>
+      Locked settings
+      <cr-ripple></cr-ripple>
+    </a>
+    <a role="menuitem" id="tmb-ports-menu" href="/allowedPorts" class="cr-nav-menu-item">
 HTML
 patch_block "$menu" 'id="tmb-locked-settings-menu"'
 sed 's/^          Allowed URL and port exceptions$/          Allowed URL/' "$menu" > "$work/edited"

@@ -58,8 +58,8 @@ function editAll(relative, marker, transforms, forbidden = []) {
 
 edit('chrome/browser/resources/settings/a11y_page/a11y_page.html.ts',
     'TMB removes the Chrome Web Store accessibility link.', [[
-      /        <cr-link-row class="hr" label="\$i18n\{moreFeaturesLink\}"[\s\S]*?        <\/cr-link-row>\n/,
-      '        <!-- TMB removes the Chrome Web Store accessibility link. -->\n',
+      /^([ \t]*)<cr-link-row class="hr" label="\$i18n\{moreFeaturesLink\}"[\s\S]*?^\1<\/cr-link-row>\n/m,
+      '$1<!-- TMB removes the Chrome Web Store accessibility link. -->\n',
       'accessibility Web Store row',
     ]], ['@click="${this.onMoreFeaturesLinkClick_}"']);
 
@@ -181,27 +181,34 @@ edit('chrome/browser/resources/bookmarks/command_manager.ts',
     ]], ['support.google.com/chrome/?p=bookmarks']);
 
 for (const relative of [
-  'chrome/browser/resources/settings/autofill_page/payments/iban_list_entry.html',
-  'chrome/browser/resources/settings/autofill_page/payments/pay_over_time_issuer_list_entry.html',
-  'chrome/browser/resources/settings/autofill_page/payments/credit_card_list_entry.html',
+  'chrome/browser/resources/settings/autofill_page/payments/iban_list_entry.html.ts',
+  'chrome/browser/resources/settings/autofill_page/payments/pay_over_time_issuer_list_entry.html.ts',
+  'chrome/browser/resources/settings/autofill_page/payments/credit_card_list_entry.html.ts',
 ]) {
   const filename = path.join(root, relative);
   if (!fs.existsSync(filename)) throw new Error(`Missing Chromium payment template: ${filename}`);
   let source = fs.readFileSync(filename, 'utf8');
   const marker = 'TMB removes Google Wallet/Payments outbound controls.';
-  const pattern = /^\s*<template is="dom-if"[\s\S]*?id="remote(?:Iban|PayOverTimeIssuer|CreditCard)Link"[\s\S]*?<\/template>\n/gm;
-  source = source.replace(pattern, '');
-  if (!source.includes(marker)) source = `<!-- ${marker} -->\n${source}`;
+  source = source.replace(
+      /^[ \t]*\$\{this\.shouldShowOutlink(?:WithWalletBranding|WithoutWalletBranding)_\(\) \? html`[\s\S]*?` : ''\}\n/gm,
+      '');
+  source = source.replace(
+      /^[ \t]*<cr-icon-button[^>]*\bid="remote(?:Iban|PayOverTimeIssuer|CreditCard)Link"[\s\S]*?<\/cr-icon-button>\n/gm,
+      '');
+  if (!source.includes(marker)) source = `// ${marker}\n${source}`;
   if (/id="remote(?:Iban|PayOverTimeIssuer|CreditCard)Link"/.test(source)) {
     throw new Error(`${relative}: Google Wallet/Payments link remains`);
+  }
+  if (source.includes('onRemoteEditClick_')) {
+    throw new Error(`${relative}: remote Google payment action remains`);
   }
   fs.writeFileSync(filename, source);
 }
 
-edit('chrome/browser/resources/settings/autofill_page/payments/payments_page.html',
+edit('chrome/browser/resources/settings/autofill_page/payments/payments_page.html.ts',
     'TMB hides the remote Google card edit action.', [[
-      /<button id="menuEditCreditCard" class="dropdown-item"\n      on-click="onMenuEditCreditCardClick_">/,
-      '<button id="menuEditCreditCard" class="dropdown-item"\n      hidden$="[[!activeCreditCard_.metadata.isLocal]]"\n      on-click="onMenuEditCreditCardClick_">',
+      /<button id="menuEditCreditCard" class="dropdown-item"\n          @click="\$\{this\.onMenuEditCreditCardClick_\}">/,
+      '<button id="menuEditCreditCard" class="dropdown-item"\n          ?hidden="${!this.activeCreditCard_?.metadata?.isLocal}"\n          @click="${this.onMenuEditCreditCardClick_}">',
       'remote card edit action visibility',
     ]], ['managePaymentMethodsUrl']);
 
@@ -211,16 +218,16 @@ edit('chrome/browser/resources/settings/autofill_page/payments/payments_page.ts'
       '    } else {\n      // Remote cards are managed outside TMB; no external action is exposed.\n    }',
       'remote card edit branch',
     ], [
-      /^  private onRemoteEditCreditCardClick_\(e: RemoteCardMenuClickEvent\) \{[\s\S]*?^  }\n/m,
-      '',
+      /^  protected onRemoteCardMenuClick_\(e: RemoteCardMenuClickEvent\) \{[\s\S]*?^  }\n/m,
+      '  protected onRemoteCardMenuClick_(_e: RemoteCardMenuClickEvent) {\n    // TMB hides remote Google payment edit actions.\n  }\n',
       'remote card click handler',
     ], [
       /^  private onRemoteCreditCardUrlClick_\(\) \{[\s\S]*?^  }\n/m,
       '',
       'remote card URL handler',
     ], [
-      /^  private onRemoteEditIbanMenuClick_\(e: RemoteIbanMenuClickEvent\) \{[\s\S]*?^  }\n/m,
-      '',
+      /^  protected onRemoteIbanMenuClick_\(e: RemoteIbanMenuClickEvent\) \{[\s\S]*?^  }\n/m,
+      '  protected onRemoteIbanMenuClick_(_e: RemoteIbanMenuClickEvent) {\n    // TMB hides remote Google payment edit actions.\n  }\n',
       'remote IBAN URL handler',
     ]], ['managePaymentMethodsUrl', 'onRemoteCreditCardUrlClick_']);
 
@@ -230,11 +237,18 @@ for (const [relative, method, marker] of [
   ['chrome/browser/resources/settings/autofill_page/payments/pay_over_time_issuer_list_entry.ts', 'onRemoteEditClick_', 'TMB removes the remote Google issuer action.'],
 ]) {
   edit(relative, marker, [[
-    new RegExp(`^  private ${method}\\(\\) \\{[\\s\\S]*?^  \\}\\n`, 'm'),
+    new RegExp(`^  (?:private|protected) ${method}\\(\\) \\{[\\s\\S]*?^  \\}\\n`, 'm'),
     `  // ${marker}\n`,
     'remote payment click handler',
   ]], ['managePaymentMethodsUrl', 'onRemoteEditClick_']);
 }
+
+edit('chrome/browser/resources/settings/autofill_page/payments/pay_over_time_issuer_list_entry.ts',
+    'TMB removes the remote Google issuer action.', [[
+      /^import \{OpenWindowProxyImpl\} from 'tmb:\/\/resources\/js\/open_window_proxy\.js';\n/m,
+      '',
+      'unused OpenWindowProxyImpl import',
+    ]]);
 
 // Remove links in settings copy while preserving the explanations and labels.
 for (const [relative, entries] of [
@@ -336,8 +350,8 @@ edit('chrome/browser/ui/omnibox/omnibox_pedal_implementations.cc',
 // the handlers inert so stale templates cannot open a Google destination.
 edit('chrome/browser/resources/extensions_zero_state_promo/zero_state_promo_app.html.ts',
     'TMB removes Google Web Store promotion links.', [[
-      /        <a class="extensionIphLink" href="https:\/\/chromewebstore\.google\.com\/">\$i18nRaw\{extensionsZeroStateChipsWithLinkIphLinkLabel\}<\/a>/,
-      '        <!-- TMB removes the Google Web Store promotion link. -->',
+      /^[ \t]*<a class="extensionIphLink" href="https:\/\/chromewebstore\.google\.com\/">\n[\s\S]*?<\/a>\n/m,
+      '        <!-- TMB removes the Google Web Store promotion link. -->\n',
       'extension promo Web Store anchor',
     ]], ['chromewebstore.google.com']);
 
@@ -521,14 +535,14 @@ edit('chrome/browser/download/download_commands.cc',
       'interrupted-download external help URL',
     ]], ['support.google.com']);
 
-edit('chrome/browser/resources/settings/ai_page/dictation_page.html',
+edit('chrome/browser/resources/settings/ai_page/dictation_page.html.ts',
     'TMB removes the dictation Google help link.', [[
       /^          <a id="dictationLearnMoreLabel"[\s\S]*?          <\/a>\n/m,
       '          <!-- TMB removes the external dictation help link. -->\n',
       'dictation help anchor',
     ]], ['support.google.com']);
 
-editAll('chrome/browser/resources/settings/ai_page/ai_mode_search_page.html',
+editAll('chrome/browser/resources/settings/ai_page/ai_mode_search_page.html.ts',
     'TMB removes Google help links from the AI search page.', [[
       /<a href="https:\/\/support\.google\.com\/chrome\?p=ai_mode_search"[\s\S]*?<\/a>/gm,
       '',
@@ -537,11 +551,15 @@ editAll('chrome/browser/resources/settings/ai_page/ai_mode_search_page.html',
 
 edit('chrome/browser/resources/settings/ai_page/ai_mode_search_page.ts',
     'TMB removes the AI search Google help action.', [[
-      /^  private onLearnMoreRowClick_\(\) \{[\s\S]*?^  }\n/m,
-      '  private onLearnMoreRowClick_() {\n' +
+      /^  (?:private|protected) onLearnMoreRowClick_\(\) \{[\s\S]*?^  }\n/m,
+      '  protected onLearnMoreRowClick_() {\n' +
           '    // TMB removes the external AI search help action.\n' +
           '  }\n',
       'AI search Google help action',
+    ], [
+      /^import \{OpenWindowProxyImpl\} from 'tmb:\/\/resources\/js\/open_window_proxy\.js';\n/m,
+      '',
+      'unused AI search OpenWindowProxy import',
     ]], ['support.google.com']);
 
 editAll('chrome/browser/resources/new_tab_page/voice_search_overlay.html',
@@ -602,7 +620,7 @@ edit('chrome/browser/ui/toolbar/cast/cast_toolbar_button_util.cc',
       '  // TMB removes the Google Cast About, Learn more, and Help actions.\n',
       'Cast Google About/Learn more/Help actions',
     ], [
-      /^#if BUILDFLAG\(GOOGLE_CHROME_BRANDING\)\n  cast_action->AddChild\([\s\S]*?^#endif\n/m,
+      /^#if BUILDFLAG\(GOOGLE_CHROME_BRANDING\)\n[\s\S]*?^#endif  \/\/ BUILDFLAG\(GOOGLE_CHROME_BRANDING\)\n/m,
       '',
       'branded Cast issue-report Google action',
     ]], [
@@ -679,7 +697,7 @@ edit('chrome/browser/ui/views/commerce/price_tracking_email_dialog_view.cc',
 
 edit('chrome/browser/ui/passwords/remote_actor_selection_dialog_controller.cc',
     'TMB removes Google help from remote credential sharing.', [[
-      /^constexpr char kRemoteActorDataHandlingHelpUrl\[\] = "https:\/\/support\.google\.com";\n/m,
+      /^constexpr char kRemoteActorDataHandlingHelpUrl\[\] =\n    "https:\/\/support\.google\.com[^"]*";\n/m,
       '// TMB removes the Google remote-credential help URL.\n',
       'remote credential Google help URL',
     ], [
@@ -689,20 +707,27 @@ edit('chrome/browser/ui/passwords/remote_actor_selection_dialog_controller.cc',
           '}\n',
       'remote credential help link appearance',
     ], [
+      /^GURL RemoteActorSelectionDialogController::GetLearnMoreUrl\(\) const \{[\s\S]*?^}\n/m,
+      'GURL RemoteActorSelectionDialogController::GetLearnMoreUrl() const {\n' +
+          '  // TMB removes the Google remote-credential help URL.\n' +
+          '  return GURL();\n' +
+          '}\n',
+      'remote credential Google help target',
+    ], [
       /^void RemoteActorSelectionDialogController::OnSubtitleLinkClicked\(\) \{[\s\S]*?^}\n/m,
       'void RemoteActorSelectionDialogController::OnSubtitleLinkClicked() {\n' +
           '  // TMB removes the Google help destination.\n' +
           '}\n',
       'remote credential Google help action',
-    ]], ['support.google.com']);
+    ]], ['support.google.com', 'kRemoteActorDataHandlingHelpUrl']);
 
 // The Customize Chrome side panel contains direct Web Store/theme controls.
 // Hide the controls and retain a native-side no-op guard in case stale UI code
 // invokes one of the Mojo handlers.
 edit('chrome/browser/resources/side_panel/customize_chrome/categories.html.ts',
     'TMB removes the Chrome Web Store tile from Customize Chrome.', [[
-      /    <div class="tile" tabindex="0" role="button"\n        @click="\$\{this\.onChromeWebStoreClick_\}" id="chromeWebStoreTile">[\s\S]*?    <\/div>\n/gm,
-      '    <!-- TMB removes the Google Web Store tile. -->\n',
+      /^([ \t]*)<div class="tile" tabindex="0" role="button"\n[ \t]*@click="\$\{this\.onChromeWebStoreClick_\}" id="chromeWebStoreTile">[\s\S]*?^\1<\/div>\n/gm,
+      '$1<!-- TMB removes the Google Web Store tile. -->\n',
       'Customize Chrome Web Store tile',
     ]], ['onChromeWebStoreClick_', 'chromeWebStoreTile']);
 

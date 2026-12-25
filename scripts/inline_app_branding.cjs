@@ -44,7 +44,7 @@ function inlineAppBranding(directory, app, tmaRoot) {
     const master = path.join(root,'assets/tmb/icons/tmb-24.svg');
     if (!fs.existsSync(master)) return changed; // Compiled browser package.
     const svg = normalizeSvg(fs.readFileSync(master,'utf8'));
-    for (const relative of ['chrome/browser/resources/settings/settings_menu/settings_menu.html','chrome/browser/resources/context_hub/app.html.ts']) {
+    for (const relative of ['chrome/browser/resources/settings/settings_menu/settings_menu.html.ts','chrome/browser/resources/context_hub/app.html.ts']) {
       const file = path.join(directory,relative); if (!fs.existsSync(file)) continue;
       let html = replacePictures(fs.readFileSync(file,'utf8'),svg,20);
       html = html.replace(/<cr-icon\s+icon="(?:cr|settings):chrome-product"><\/cr-icon>/g, old => picture(svg,old,20));

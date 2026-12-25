@@ -63,6 +63,6 @@ sed_changed "$prefs" \
 sed_changed "$prefs" 's/SetValue("ssl.error_override_allowed", base::Value(false)/SetValue("ssl.error_override_allowed", base::Value(true)/'
 # CookieControlsMode 1 is block-third-party; keep first-party login cookies usable.
 sed_changed "$prefs" 's/SetValue("profile.cookie_controls_mode", base::Value([0-9])/SetValue("profile.cookie_controls_mode", base::Value(1)/'
-privacy="$src/chrome/browser/resources/settings/privacy_page/privacy_page.html"
-sed_changed "$privacy" '/    <cr-link-row id="thirdPartyCookiesLinkRow"/,/    <\/cr-link-row>/d' '/    <cr-link-row id="securityLinkRow"/,/role-description=.*<\/cr-link-row>/d'
+privacy="$src/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts"
+sed_changed "$privacy" '/^  <cr-link-row id="thirdPartyCookiesLinkRow"/,/^  <\/cr-link-row>/d' '/^  <cr-link-row id="securityLinkRow"/,/^  <\/cr-link-row>/d'
 printf 'TMB local blank NTP, neutral controls icon and locked local security applied.\n'

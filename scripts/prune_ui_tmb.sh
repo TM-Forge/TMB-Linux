@@ -171,6 +171,7 @@ remove_cpp_call() {
 about_html="$src/chrome/browser/resources/settings/about_page/about_page.html.ts"
 theme_source="$src/chrome/browser/ui/webui/theme_source.cc"
 ntp_ui="$src/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc"
+ntp_load_data="$src/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc"
 settings_ui="$src/chrome/browser/ui/webui/settings/settings_ui.cc"
 third_party_ntp="$src/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html"
 bookmark_bar="$src/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc"
@@ -178,7 +179,7 @@ app_menu="$src/chrome/browser/ui/toolbar/app_menu_model.cc"
 webui_configs="$src/chrome/browser/ui/webui/chrome_web_ui_configs.cc"
 untrusted_configs="$src/chrome/browser/ui/webui/chrome_untrusted_web_ui_configs.cc"
 
-for file in "$about_html" "$theme_source" "$ntp_ui" "$settings_ui" \
+for file in "$about_html" "$theme_source" "$ntp_ui" "$ntp_load_data" "$settings_ui" \
             "$third_party_ntp" "$bookmark_bar" "$app_menu" "$webui_configs" "$untrusted_configs"; do
   need "$file"
 done
@@ -206,13 +207,15 @@ for file in \
 done
 
 # The TMB new-tab page never shows visited-site tiles or AI/Compose entry points.
-replace_block "$ntp_ui" '"shortcutsEnabled",' '  source->AddBoolean("shortcutsEnabled", false);'
-replace_block "$ntp_ui" '"searchboxShowComposeEntrypoint",' '      "searchboxShowComposeEntrypoint", false);'
-sed -i '/  auto[*] service = AimEligibilityServiceFactory::GetForProfile(profile);/,+1d' "$ntp_ui"
-replace_block "$ntp_ui" '"ntpRealboxDynamicAiModeButton",' '  source->AddBoolean("ntpRealboxDynamicAiModeButton", false);'
-replace_block "$ntp_ui" '"searchboxShowComposebox",' '  source->AddBoolean("searchboxShowComposebox", false);'
-replace_block "$ntp_ui" '"composeboxPersistentAimButton",' '  source->AddBoolean("composeboxPersistentAimButton", false);'
-replace_block "$ntp_ui" '"composeboxPersistentAimButtonWithX",' '  source->AddBoolean("composeboxPersistentAimButtonWithX", false);'
+replace_block "$ntp_load_data" '"shortcutsEnabled",' '  dict.Set("shortcutsEnabled", false);'
+replace_block "$ntp_load_data" '"searchboxShowComposeEntrypoint",' '  dict.Set("searchboxShowComposeEntrypoint", false);'
+if grep -Fq 'auto* service = AimEligibilityServiceFactory::GetForProfile(profile);' "$ntp_load_data"; then
+  sed -i '/  auto[*] service = AimEligibilityServiceFactory::GetForProfile(profile);/{N;s/.*/  \/\/ TMB has no AI eligibility.\n  bool aim_eligible = false;/;}' "$ntp_load_data"
+fi
+replace_block "$ntp_load_data" '"ntpRealboxDynamicAiModeButton",' '  dict.Set("ntpRealboxDynamicAiModeButton", false);'
+replace_block "$ntp_load_data" '"searchboxShowComposebox",' '  dict.Set("searchboxShowComposebox", false);'
+replace_block "$ntp_load_data" '"composeboxPersistentAimButton",' '  dict.Set("composeboxPersistentAimButton", false);'
+replace_block "$ntp_load_data" '"composeboxPersistentAimButtonWithX",' '  dict.Set("composeboxPersistentAimButtonWithX", false);'
 
 # Make the AI settings route unavailable, including after Glic state updates.
 replace_block "$settings_ui" 'html_source->AddBoolean("showAiPage",' '  html_source->AddBoolean("showAiPage", false);'
@@ -236,7 +239,22 @@ if ! grep -Fq 'TMB omits the bookmarks menu.' "$app_menu"; then
   fi
 fi
 remove_brace_block "$app_menu" 'bool ArePromotionsEnabled() {' '  // TMB omits the promotions helper.'
-remove_brace_block "$app_menu" '// Extensions sub menu.' '  // TMB omits the extensions menu.'
+if ! grep -Fq 'TMB omits the extensions menu.' "$app_menu"; then
+  python3 - "$app_menu" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+text = path.read_text()
+start_marker = '  // Extensions and Skills sub menu.\n'
+end_marker = '  AddItemWithStringIdAndVectorIcon(\n      this, IDC_CLEAR_BROWSING_DATA, IDS_CLEAR_BROWSING_DATA,'
+start = text.find(start_marker)
+end = text.find(end_marker, start)
+if start < 0 or end < 0:
+    raise SystemExit('error: extensions menu range not found in app_menu_model.cc')
+text = text[:start] + '  // TMB omits the extensions menu.\n\n' + text[end:]
+path.write_text(text)
+PY
+fi
 remove_brace_block "$app_menu" 'if (glic::GlicEnabling::IsEnabledForProfile(browser_->GetProfile())) {' '  // TMB omits the AI entry point.'
 sed -i '/map.AddWebUIConfig(std::make_unique<BookmarksSidePanelUIConfig>());/d; /map.AddWebUIConfig(std::make_unique<BookmarksUIConfig>());/d; /map.AddWebUIConfig(std::make_unique<extensions::ExtensionsUIConfig>());/d' "$webui_configs"
 remove_cpp_call "$webui_configs" "ContextualTasksUIConfig" "  // TMB omits AI contextual tasks."
@@ -254,8 +272,8 @@ if [[ -n "$string_files" ]]; then
 fi
 
 # Verify the key UI switches survived the edit.
-grep -q 'source->AddBoolean("shortcutsEnabled", false);' "$ntp_ui"
-grep -q 'searchboxShowComposeEntrypoint", false);' "$ntp_ui"
+grep -q 'dict.Set("shortcutsEnabled", false);' "$ntp_load_data"
+grep -q 'dict.Set("searchboxShowComposeEntrypoint", false);' "$ntp_load_data"
 grep -q 'html_source->AddBoolean("showAiPage", false);' "$settings_ui"
 grep -q 'BookmarkBar::State state = BookmarkBar::HIDDEN;' "$bookmark_bar"
 grep -q 'TMB omits the extensions menu' "$app_menu"

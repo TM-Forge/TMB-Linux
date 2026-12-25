@@ -393,10 +393,11 @@ NEW
   ]],
   ['components/safe_browsing/core/browser/db/v5_update_protocol_manager.cc', [
     [<<'OLD', <<'NEW'],
+  std::string request_base64 =
+      GetBase64SerializedUpdateRequestProto(list_identifier_to_version_mapping);
   std::string url = base::StringPrintf(
-      "https://safebrowsing.googleapis.com/v5/hashLists:batchGet"
-      "?$req=%s&$ct=application/x-protobuf",
-      request_base64.c_str());
+      "%s/hashLists:batchGet?$req=%s&$ct=application/x-protobuf",
+      GetSbV5UrlPrefix(), request_base64.c_str());
 OLD
   // TMB: no Safe Browsing endpoint, so there is no URL to format.
   std::string url = "";

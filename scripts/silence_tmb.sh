@@ -140,9 +140,15 @@ $edits = [
   ],
   [
     "chrome/browser/safe_browsing/incident_reporting/incident_report_uploader_impl.cc",
-    "\"https://sb-ssl.google.com/safebrowsing/clientreport/incident\"",
-    "\"\"",
-    ""
+    "const char kSbIncidentReportUrl[] =\n    \"https://sb-ssl.google.com/safebrowsing/clientreport/incident\";",
+    "const char kSbIncidentReportUrl[] = \"\";",
+    "const char kSbIncidentReportUrl[] = \"\";"
+  ],
+  [
+    "chrome/browser/safe_browsing/incident_reporting/incident_report_uploader_impl.cc",
+    "legacy_api_url: \"https://sb-ssl.google.com/safebrowsing/clientreport/incident\"",
+    "legacy_api_url: \"\"",
+    "legacy_api_url: \"\""
   ],
   [
     "chrome/browser/safe_browsing/extension_telemetry/extension_telemetry_uploader.cc",
@@ -384,9 +390,15 @@ $edits = [
   ],
   [
     "chrome/browser/safe_browsing/download_protection/download_feedback.cc",
-    "\"https://safebrowsing.google.com/safebrowsing/uploads/chrome\"",
-    "\"\"",
-    ""
+    "const char DownloadFeedback::kSbFeedbackURL[] =\n    \"https://safebrowsing.google.com/safebrowsing/uploads/chrome\";",
+    "const char DownloadFeedback::kSbFeedbackURL[] = \"\";",
+    "const char DownloadFeedback::kSbFeedbackURL[] = \"\";"
+  ],
+  [
+    "chrome/browser/safe_browsing/download_protection/download_feedback.cc",
+    "legacy_api_url: \"https://safebrowsing.google.com/safebrowsing/uploads/chrome\"",
+    "legacy_api_url: \"\"",
+    "legacy_api_url: \"\""
   ],
   [
     "chrome/browser/profile_resetter/reset_report_uploader.cc",
@@ -534,10 +546,9 @@ $edits = [
   ],
   [
     "components/translate/core/browser/translate_manager.cc",
-    "bool TranslateManager::CanManuallyTranslate(bool menu_logging) {\n  bool can_translate = true;",
-    "bool TranslateManager::CanManuallyTranslate(bool menu_logging) {\n  // TMB has no translation. Returning false here removes the right-click\n  // \"Translate to X\" item, the app-menu row and the omnibox page action,\n  // because browser_command_controller.cc:2207 gates all three on this.\n  return false;\n  bool can_translate = true;",
-    "// TMB has no translation. Returning false here",
-    ""
+    "bool TranslateManager::CanManuallyTranslate(bool menu_logging) {\n  return CanManuallyTranslateInternal(menu_logging,\n                                      /*is_partial_translate=*/false);\n}",
+    "bool TranslateManager::CanManuallyTranslate(bool menu_logging) {\n  // TMB has no translation. Returning false here removes the right-click\n  // \"Translate to X\" item, the app-menu row and the omnibox page action,\n  // because browser_command_controller.cc:2207 gates all three on this.\n  return false;\n  return CanManuallyTranslateInternal(menu_logging,\n                                      /*is_partial_translate=*/false);\n}",
+    "// TMB has no translation. Returning false here"
   ],
   [
     "components/translate/core/browser/translate_manager.cc",
@@ -555,9 +566,9 @@ $edits = [
   ],
   [
     "chrome/browser/resources/settings/languages_page/translate_page.html.ts",
-    "<settings-toggle-button id=\"offerTranslateOtherLanguages\"\n    pref-key=\"translate.enabled\"",
-    "<!-- TMB does not translate. -->\n<settings-toggle-button id=\"offerTranslateOtherLanguages\" ?hidden=\"true\"\n    pref-key=\"translate.enabled\"",
-    ""
+    "  <settings-toggle-button id=\"offerTranslateOtherLanguages\"\n      pref-key=\"translate.enabled\"",
+    "  <!-- TMB does not translate. -->\n  <settings-toggle-button id=\"offerTranslateOtherLanguages\" ?hidden=\"true\"\n      pref-key=\"translate.enabled\"",
+    "TMB does not translate."
   ],
   [
     "chrome/browser/resources/settings/languages_page/translate_page.html.ts",
@@ -620,12 +631,6 @@ $edits = [
     ""
   ],
   [
-    "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.cc",
-    "  return profile->IsIncognitoProfile() || profile->IsGuestSession() ||\n         profile->IsEnterpriseIsolatedModeProfile() ||\n         profile->IsRegularProfile();",
-    "  return profile->IsIncognitoProfile() || profile->IsGuestSession() ||\n         profile->IsEnterpriseIsolatedModeProfile();",
-    ""
-  ],
-  [
     "chrome/browser/ui/browser_command_controller.cc",
     "  command_updater_->UpdateCommandEnabled(IDC_SHOW_AVATAR_MENU,\n                                         /*state=*/normal_window);",
     "  command_updater_->UpdateCommandEnabled(IDC_SHOW_AVATAR_MENU,\n                                         /*state=*/profile()->IsIncognitoProfile());",
@@ -638,52 +643,34 @@ $edits = [
     ""
   ],
   [
-    "chrome/browser/resources/settings/settings_menu/settings_menu.html",
-    "            id=\"people\" href=\"/people\" hidden=\"[[!pageVisibility_.people]]\"",
-    "            id=\"people\" href=\"/people\" hidden",
-    ""
+    "chrome/browser/resources/settings/settings_menu/settings_menu.html.ts",
+    "      <a role=\"menuitem\" id=\"people\" href=\"/people\"\n          ?hidden=\"\${this.shouldHideMenuItem_(this.pageVisibility_?.people)}\"\n          class=\"cr-nav-menu-item\">",
+    "      <!-- TMB hides people menu. -->\n      <a role=\"menuitem\" id=\"people\" href=\"/people\"\n          ?hidden=\"\${true}\"\n          class=\"cr-nav-menu-item\">",
+    "TMB hides people menu."
   ],
   [
     "chrome/browser/resources/settings/people_page/people_page.html.ts",
-    "        <cr-link-row id=\"sync-setup\"\n",
-    "        <!-- TMB has no profile and no sync. -->\n        <cr-link-row id=\"sync-setup\" hidden\n",
-    ""
+    "        \@click=\"\${this.onSyncClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        ?hidden=\"\${this.shouldHideSyncSetupLinkRow_()}\">",
+    "        \@click=\"\${this.onSyncClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        ?hidden=\"\${true}\">  <!-- TMB hides sync setup. -->",
+    "TMB hides sync setup."
   ],
   [
     "chrome/browser/resources/settings/people_page/people_page.html.ts",
-    "            \@click=\"\${this.onSyncClick_}\"\n            role-description=\"\$i18n{subpageArrowRoleDescription}\"\n            ?hidden=\"\${this.shouldHideSyncSetupLinkRow_()}\">",
-    "            \@click=\"\${this.onSyncClick_}\"\n            role-description=\"\$i18n{subpageArrowRoleDescription}\">",
-    ""
+    "        \@click=\"\${this.onGoogleServicesClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        ?hidden=\"\${!this.shouldHideSyncSetupLinkRow_()}\">",
+    "        \@click=\"\${this.onGoogleServicesClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        ?hidden=\"\${true}\">  <!-- TMB hides google services. -->",
+    "TMB hides google services."
   ],
   [
     "chrome/browser/resources/settings/people_page/people_page.html.ts",
-    "        <cr-link-row id=\"google-services\"\n",
-    "        <cr-link-row id=\"google-services\" hidden\n",
-    ""
+    "      <cr-link-row id=\"manage-google-account\" label=\"\$i18n{manageGoogleAccount}\"\n          ?hidden=\"\${!this.shouldShowGoogleAccount_}\"\n          \@click=\"\${this.onGoogleAccountClick_}\" external>",
+    "      <cr-link-row id=\"manage-google-account\" label=\"\$i18n{manageGoogleAccount}\"\n          ?hidden=\"\${true}\"\n          \@click=\"\${this.onGoogleAccountClick_}\" external>  <!-- TMB hides manage google account. -->",
+    "TMB hides manage google account."
   ],
   [
     "chrome/browser/resources/settings/people_page/people_page.html.ts",
-    "            \@click=\"\${this.onGoogleServicesClick_}\"\n            role-description=\"\$i18n{subpageArrowRoleDescription}\"\n            ?hidden=\"\${!this.shouldHideSyncSetupLinkRow_()}\">",
-    "            \@click=\"\${this.onGoogleServicesClick_}\"\n            role-description=\"\$i18n{subpageArrowRoleDescription}\">",
-    ""
-  ],
-  [
-    "chrome/browser/resources/settings/people_page/people_page.html.ts",
-    "          <cr-link-row id=\"manage-google-account\"\n",
-    "          <cr-link-row id=\"manage-google-account\" hidden\n",
-    ""
-  ],
-  [
-    "chrome/browser/resources/settings/people_page/people_page.html.ts",
-    "              label=\"\$i18n{manageGoogleAccount}\"\n              ?hidden=\"\${!this.shouldShowGoogleAccount_}\"\n              \@click=\"\${this.onGoogleAccountClick_}\" external>",
-    "              label=\"\$i18n{manageGoogleAccount}\"\n              \@click=\"\${this.onGoogleAccountClick_}\" external>",
-    ""
-  ],
-  [
-    "chrome/browser/resources/settings/people_page/people_page.html.ts",
-    "          <cr-link-row id=\"edit-profile\"\n",
-    "          <cr-link-row id=\"edit-profile\" hidden\n",
-    ""
+    "      <cr-link-row id=\"edit-profile\" label=\"\$i18n{profileNameAndPicture}\"\n          \@click=\"\${this.onProfileClick_}\">",
+    "      <!-- TMB has no profile editor. -->\n      <cr-link-row id=\"edit-profile\" label=\"\$i18n{profileNameAndPicture}\" hidden\n          \@click=\"\${this.onProfileClick_}\">",
+    "TMB has no profile editor."
   ],
   [
     "content/browser/speech/network_speech_recognition_engine_impl.cc",
@@ -758,15 +745,21 @@ $edits = [
     ""
   ],
   [
-    "components/dom_distiller/core/html/preview.html",
+    "components/web_distiller/core/html/preview.html",
     "  <link href='https://fonts.googleapis.com/css?family=Roboto' rel='stylesheet' type='text/css'>\n",
     "  <!-- TMB: no Google Fonts; the page uses the fonts TMB ships. -->\n",
     ""
   ],
   [
-    "components/dom_distiller/core/html/dom_distiller_viewer.html",
-    "  <link href=\"https://fonts.googleapis.com/css2?family=Lexend&family=Roboto&display=block\"\n      rel=\"stylesheet\" type=\"text/css\">\n",
+    "components/web_distiller/core/html/web_distiller_viewer.html",
+    "  <link href=\"https://fonts.googleapis.com/icon?family=Material+Icons\"\n      rel=\"stylesheet\">\n",
     "  <!-- TMB: no Google Fonts; the page uses the fonts TMB ships. -->\n",
+    ""
+  ],
+  [
+    "components/web_distiller/core/html/web_distiller_viewer.html",
+    "  <link href=\"https://fonts.googleapis.com/css2?family=Lexend&family=Roboto&display=block\"\n      rel=\"stylesheet\" type=\"text/css\">\n",
+    "",
     ""
   ]
 ];

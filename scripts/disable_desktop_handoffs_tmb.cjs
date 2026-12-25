@@ -98,11 +98,8 @@ if (!text.includes(warningMarker)) {
 }
 pending.set(protocol, text);
 gate('chrome/browser/platform_util_linux.cc',
-  'void OpenExternal(const GURL& url) {\n  DCHECK_CURRENTLY_ON(BrowserThread::UI);', 'direct-external-url',
+  'void OpenExternal(const GURL& url) {\n  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M163);', 'direct-external-url',
   '  if (!url.SchemeIsFile()) return;');
-gate('ui/linux/dark_mode_manager_linux.cc',
-  '          dbus::ObjectPath(kFreedesktopSettingsObjectPath))) {', 'desktop-theme',
-  '  NativeTheme::SetPreferredColorSchemeOverride(\n      NativeTheme::PreferredColorScheme::kDark);\n  return;');
 gate('ui/base/idle/idle_linux.cc',
   '  DBusScreenSaverWatcher() : bus_(dbus_thread_linux::GetSharedSessionBus()) {',
   'screensaver-monitor', '    return;');

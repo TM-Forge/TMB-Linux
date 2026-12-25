@@ -86,17 +86,20 @@ if ! grep -Fq 'TMB removes the Cast, Save and Share menu entry.' "$menu"; then
 fi
 manager="$src/chrome/browser/ui/views/app_menu/action_app_menu_manager.cc"
 if ! grep -Fq 'TMB removes the More tools action-menu entry.' "$manager"; then
-  awk '
-    index($0, "section.AddSubmenu(kActionDeveloperSubmenu,") {
-      print "        // TMB removes the More tools action-menu entry.";
-      skip = 1; next;
-    }
-    skip && $0 == "        });" { skip = 0; done = 1; next }
-    skip { next }
-    { print }
-    END { if (!done || skip) exit 3 }
-  ' "$manager" > "$work/edit"
-  copy_changed "$work/edit" "$manager"
+  python3 - "$manager" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+text = path.read_text()
+start_marker = '        section.AddSubmenu(\n            kActionDeveloperSubmenu,'
+end_marker = '            {.element_id = AppMenuModel::kMoreToolsMenuItem});\n'
+start = text.find(start_marker)
+end = text.find(end_marker, start)
+if start < 0 or end < 0:
+    raise SystemExit('error: More tools action-menu range not found')
+text = text[:start] + '        // TMB removes the More tools action-menu entry.\n' + text[end + len(end_marker):]
+path.write_text(text)
+PY
 fi
 cat > "$work/no_default_menu" <<'CPP'
 bool AppMenuModel::AddDefaultBrowserMenuItems() {
@@ -353,34 +356,35 @@ if ! grep -Fq '#hoverCardMemoryUsageToggle,' "$css"; then
 fi
 sed '/TMB removed appearance controls/,$s/, /,\n/g' "$css" > "$work/edit"
 copy_changed "$work/edit" "$css"
-for name in security_page security_page_v2; do
-  html="$src/chrome/browser/resources/settings/privacy_page/security/$name.html"
-  if ! grep -Fq 'TMB local security has no Google protection controls' "$html"; then
-    cat > "$work/security_css" <<'CSS'
-  /* TMB local security has no Google protection controls or DNS selectors. */
-  #safeBrowsingSection, #bundlesRadioGroup, #safeBrowsingRow,
-  #safeBrowsingRadioGroup, #standardProtectionDescContainer,
-  #enhancedProtectionDescContainer, #passwordsLeakToggle,
-  #secureDnsV2Row, #secureDnsRow, settings-secure-dns,
-  #advancedProtectionProgramLinkRow, #improveSecurity,
-  #safeBrowsingReportingToggle, #safeBrowsingExtendedReportingControl {
-    display: none !important;
-  }
+security_css="$src/chrome/browser/resources/settings/privacy_page/security/security_page.css"
+if ! grep -Fq 'TMB local security has no Google protection controls' "$security_css"; then
+  cat >> "$security_css" <<'CSS'
+
+/* TMB local security has no Google protection controls or DNS selectors. */
+#safeBrowsingSection, #bundlesRadioGroup, #safeBrowsingRow,
+#safeBrowsingRadioGroup, #standardProtectionDescContainer,
+#enhancedProtectionDescContainer, #passwordsLeakToggle,
+#secureDnsV2Row, #secureDnsRow, #secureDnsSettingOld,
+#secureDnsSettingNew, settings-secure-dns,
+#advancedProtectionProgramLinkRow, #advancedProtectionProgramLink,
+#improveSecurity, #safeBrowsingReportingToggle,
+#safeBrowsingExtendedReportingControl {
+  display: none !important;
+}
 CSS
-    insert "$html" '<style include=' 'TMB local security has no Google protection controls' "$work/security_css"
-  fi
-  if ! grep -Fq 'id="tmbSecureDns"' "$html"; then
-    awk '
-      /<\/settings-subpage>/ {
-        print "  <div id=\"tmbSecureDns\" class=\"cr-row\">";
-        print "    <div class=\"flex cr-padded-text\">Secure DNS: 1.1.1.1 (Cloudflare)</div>";
-        print "  </div>";
-      }
-      { print }
-    ' "$html" > "$work/edit"
-    copy_changed "$work/edit" "$html"
-  fi
-done
+fi
+html="$src/chrome/browser/resources/settings/privacy_page/security/security_page.html.ts"
+if ! grep -Fq 'id="tmbSecureDns"' "$html"; then
+  awk '
+    /<\/settings-subpage>/ {
+      print "  <div id=\"tmbSecureDns\" class=\"cr-row\">";
+      print "    <div class=\"flex cr-padded-text\">Secure DNS: 1.1.1.1 (Cloudflare)</div>";
+      print "  </div>";
+    }
+    { print }
+  ' "$html" > "$work/edit"
+  copy_changed "$work/edit" "$html"
+fi
 
 # Inline product marks remove channel-dependent and missing SVG-resource URLs.
 cat > "$work/logo" <<'SVG'
@@ -515,12 +519,12 @@ DisplayNewBadge NewBadgeControllerImpl::MaybeShowNewBadge(
 CPP
 rewrite "$src/components/user_education/common/new_badge/new_badge_controller.cc" 'DisplayNewBadge NewBadgeControllerImpl::MaybeShowNewBadge(' 'TMB suppresses every feature New badge' "$work/new_badge"
 cat > "$work/vertical" <<'CPP'
-bool VerticalTabStripStateController::ShouldDisplayVerticalTabs() const {
+bool VerticalTabStripStateControllerImpl::ShouldDisplayVerticalTabs() const {
   // TMB has only the minimal horizontal tab strip.
   return false;
 }
 CPP
-rewrite "$src/chrome/browser/ui/tabs/vertical_tab_strip_state_controller.cc" 'bool VerticalTabStripStateController::ShouldDisplayVerticalTabs() const {' 'TMB has only the minimal horizontal tab strip' "$work/vertical"
+rewrite "$src/chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.cc" 'bool VerticalTabStripStateControllerImpl::ShouldDisplayVerticalTabs() const {' 'TMB has only the minimal horizontal tab strip' "$work/vertical"
 
 # Experiments for removed systems cannot reintroduce their UI from tmb://flags.
 flags="$src/chrome/browser/about_flags.cc"

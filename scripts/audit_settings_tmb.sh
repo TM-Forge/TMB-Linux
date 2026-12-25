@@ -34,25 +34,38 @@ rewrite() {
   ' "$file" > "$work/edit"
   copy_changed "$work/edit" "$file"
 }
-main="$src/chrome/browser/resources/settings/settings_main/settings_main.html"
-menu="$src/chrome/browser/resources/settings/settings_menu/settings_menu.html"
-for section in appearance onStartup languages system; do
-  awk -v section="$section" '
-    !skip && index($0,"pageVisibility_." section ")]]") {skip=1; depth=0}
-    skip {
-      line=$0;
-      opens=gsub(/<template[ >]/,"",line);
-      closes=gsub(/<\/template>/,"",line);
-      depth += opens-closes;
-      if(depth==0) skip=0;
-      next;
-    }
-    {print}
-    END {if(skip || depth>0) exit 3}
-  ' "$main" > "$work/edit"
-  copy_changed "$work/edit" "$main"
-  sed_changed "$menu" "/<a role=\"menuitem\" id=\"$section\"/,/        <\\/a>/d"
-done
+main="$src/chrome/browser/resources/settings/settings_main/settings_main.html.ts"
+menu="$src/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts"
+python3 - "$main" "$menu" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+main = Path(sys.argv[1])
+menu = Path(sys.argv[2])
+text = main.read_text()
+for section in ('appearance', 'onStartup', 'languages', 'system'):
+    pattern = re.compile(
+        r'\n  \$\{[^`]*?pageVisibility_\?\.' + section +
+        r'[^`]*?\?\s*html`\n.*?\n  ` : \'\'\}', re.S)
+    if f'pageVisibility_?.{section}' not in text:
+        continue
+    text, count = pattern.subn('', text, count=1)
+    if count != 1:
+        raise SystemExit(f'error: Settings main section not found: {section}')
+main.write_text(text)
+
+menu_text = menu.read_text()
+for section in ('appearance', 'onStartup', 'languages', 'system'):
+    if f'id="{section}"' not in menu_text:
+        continue
+    pattern = re.compile(
+        r'[ \t]*<a\b[^>]*\bid="' + section + r'"[^>]*>.*?</a>\n?', re.S)
+    menu_text, count = pattern.subn('', menu_text, count=1)
+    if count != 1:
+        raise SystemExit(f'error: Settings menu link not found: {section}')
+menu.write_text(menu_text)
+PY
 ui="$src/chrome/browser/resources/settings/settings_ui/settings_ui.ts"
 if ! grep -Fq 'TMB disables Settings search on the actual toolbar instance.' "$ui"; then
   sed_changed "$ui" '/    super.ready();/a\    // TMB disables Settings search on the actual toolbar instance.\n    this.$.toolbar.showSearch = false;\n    this.$.toolbar.autofocus = false;'

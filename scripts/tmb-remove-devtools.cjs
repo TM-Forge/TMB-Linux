@@ -44,14 +44,13 @@ edit(accelerators, (source, relative) => {
   if (!source.includes(marker)) {
     source = replaceOnce(
         source,
-        '    accelerators->insert(accelerators->begin(),\n'
-            + '                         std::begin(kDevToolsAcceleratorMap),\n'
-            + '                         std::end(kDevToolsAcceleratorMap));\n',
-        '    ' + marker + '\n', relative, 'DevTools accelerator registration');
+        '        kDevToolsAcceleratorMap,\n',
+        '        // TMB does not register developer tools accelerators.\n',
+        relative, 'DevTools accelerator registration');
     source = replaceOnce(
         source,
-        'const AcceleratorMapping kDevToolsAcceleratorMap[] = {',
-        '[[maybe_unused]] const AcceleratorMapping kDevToolsAcceleratorMap[] = {',
+        'constexpr AcceleratorMapping kDevToolsAcceleratorMap[] = {',
+        '[[maybe_unused]] constexpr AcceleratorMapping kDevToolsAcceleratorMap[] = {',
         relative, 'DevTools accelerator table definition');
   }
   return source;

@@ -205,23 +205,17 @@ fi
 
 copy_changed "$root/scripts/tmb_shields_tab_helper.h" "$src/chrome/browser/tmb_shields_tab_helper.h"
 copy_changed "$root/scripts/tmb_shields_tab_helper.cc" "$src/chrome/browser/tmb_shields_tab_helper.cc"
-helpers="$src/chrome/browser/ui/tab_helpers.cc"
-include "$helpers" 'chrome/browser/tmb_shields_tab_helper.h'
-edit "$helpers" -e '/^WEB_CONTENTS_USER_DATA_KEY_IMPL(TmbShieldsTabHelper);$/d'
-if ! grep -Fq 'TmbShieldsTabHelper::CreateForWebContents(web_contents);' "$helpers"; then
-  edit "$helpers" -e '/  \/\/ Create all the tab helpers./a\  TmbShieldsTabHelper::CreateForWebContents(web_contents);'
-fi
 features="$src/chrome/browser/ui/tabs/tab_features.cc"
 include "$features" 'chrome/browser/tmb_shields_tab_helper.h'
 if ! grep -Fq 'TmbShieldsTabHelper::CreateForWebContents(tab.GetContents());' "$features"; then
   edit "$features" -e '/^void TabFeatures::Init(TabInterface& tab, Profile\* profile) {$/a\  TmbShieldsTabHelper::CreateForWebContents(tab.GetContents());'
 fi
-ui_gn="$src/chrome/browser/ui/BUILD.gn"
-if ! grep -Fq '"../tmb_shields_tab_helper.h",' "$ui_gn"; then
-  edit "$ui_gn" -e '/    "tab_helpers.cc",/a\    "../tmb_shields_tab_helper.h",'
+ui_gn="$src/chrome/browser/ui/tabs/BUILD.gn"
+if ! grep -Fq '"../../tmb_shields_tab_helper.h",' "$ui_gn"; then
+  edit "$ui_gn" -e '/      "tab_features.cc",/a\      "../../tmb_shields_tab_helper.h",'
 fi
-if ! grep -Fq '"../tmb_shields_tab_helper.cc",' "$ui_gn"; then
-  edit "$ui_gn" -e '/    "tab_helpers.cc",/a\    "../tmb_shields_tab_helper.cc",'
+if ! grep -Fq '"../../tmb_shields_tab_helper.cc",' "$ui_gn"; then
+  edit "$ui_gn" -e '/      "tab_features.cc",/a\      "../../tmb_shields_tab_helper.cc",'
 fi
 toolbar="$src/chrome/browser/ui/views/toolbar/toolbar_view.cc"
 if ! grep -Fq 'TMB reloads after changing Shields so content hooks follow the switch.' "$toolbar"; then

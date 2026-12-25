@@ -88,11 +88,6 @@ $constants = [
     "const char kChromeUIScheme[] = \"tmb\";"
   ],
   [
-    "components/error_page/common/localized_error.cc",
-    "const char kChromeUIScheme[] = \"chrome\";",
-    "const char kChromeUIScheme[] = \"tmb\";"
-  ],
-  [
     "components/ukm/scheme_constants.cc",
     "const char kChromeUIScheme[] = \"chrome\";",
     "const char kChromeUIScheme[] = \"tmb\";"

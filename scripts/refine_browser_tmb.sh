@@ -44,9 +44,9 @@ sed_changed "$src/chrome/browser/resources/settings/page_visibility.ts" \
   's/appearance: true,/appearance: false,/' \
   's/onStartup: true,/onStartup: false,/' \
   's/system: true,/system: false,/'
-settings="$src/chrome/browser/resources/settings/settings_ui/settings_ui.html"
-if ! grep -Fq 'show-search="[[false]]"' "$settings"; then
-  sed_changed "$settings" '/    <cr-toolbar id="toolbar"/a\        show-search="[[false]]"' '/^        autofocus$/d'
+settings="$src/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts"
+if ! grep -Fq '.showSearch="${false}"' "$settings"; then
+  sed_changed "$settings" '/<cr-toolbar id="toolbar"/a\    .showSearch="${false}"'
 fi
 settings_ts="$src/chrome/browser/resources/settings/settings_ui/settings_ui.ts"
 sed_changed "$settings_ts" \

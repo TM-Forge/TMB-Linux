@@ -19,12 +19,12 @@ replace_once() {
 }
 
 replace_once "$target" \
-  '  if (danger_type_ == download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS)\n    danger_type_ = download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;' \
+  '  if (danger_type_ == download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS) {\n    danger_type_ = download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;\n  }' \
   '  // TMB suppresses extension-only download warnings.' \
   'TMB suppresses extension-only download warnings.'
 
 replace_once "$target" \
-  '  if (danger_level_ != DownloadFileType::NOT_DANGEROUS &&\n      danger_type_ == download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS)\n    danger_type_ = download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;' \
+  '  if (danger_level_ != DownloadFileType::NOT_DANGEROUS &&\n      danger_type_ == download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS) {\n    danger_type_ = download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;\n  }' \
   '  // TMB suppresses extension-only download warnings after history lookup.' \
   'TMB suppresses extension-only download warnings after history lookup.'
 

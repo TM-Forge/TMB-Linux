@@ -106,7 +106,7 @@ copy_changed "$work/app.css" "$flags/app.css"
 sed '/^\/\* TMB flag experiment controls\. \*\//,$d' "$flags/experiment.css" > "$work/experiment.css"
 cat "$root/assets/tmb/flags_experiment_theme.css" >> "$work/experiment.css"
 copy_changed "$work/experiment.css" "$flags/experiment.css"
-main="$src/chrome/browser/resources/settings/settings_main/settings_main.html"
+main="$src/chrome/browser/resources/settings/settings_main/settings_main.html.ts"
 # Migrate the old always-visible block, or refresh the dedicated page views.
 awk -v body="$root/assets/tmb/settings_pages.html" '
   /<!-- TMB internal page directory\. -->/ { legacy=1; next }

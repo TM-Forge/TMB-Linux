@@ -303,7 +303,7 @@ fi
 
 # Settings-private can expose a command-line-enforced pref with no policy source label.
 # Preserve its current value and enforced state without tripping NOTREACHED().
-safe_pref="$src/chrome/browser/safe_browsing/generated_safe_browsing_pref.cc"
+safe_pref="$src/chrome/browser/safe_browsing/settings/generated_safe_browsing_pref.cc"
 if ! grep -Fq 'TMB preserves the pref state for unrecognized control sources.' "$safe_pref"; then
   awk '
     /GeneratedPref::ApplyControlledByFromPref\(/ {

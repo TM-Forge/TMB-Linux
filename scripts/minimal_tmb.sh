@@ -164,24 +164,22 @@ if ! grep -Fq 'TMB always uses its native location bar.' "$toolbar_view"; then
   cp "$work/edit" "$toolbar_view"
 fi
 if ! grep -Fq 'TMB omits the experimental WebUI toolbar.' "$toolbar_view"; then
-  awk '
-    !skip && $0 == "  if (base::FeatureList::IsEnabled(" {
-      if (getline condition > 0 && condition == "          features::kWebUIToolbarProcessOverheadExperiment)) {") {
-        print "  // TMB omits the experimental WebUI toolbar.";
-        skip = 1;
-        next
-      }
-      print;
-      if (condition != "") print condition;
-      next
-    }
-    skip && $0 == "  if (!features::IsWebUIReloadButtonEnabled() ||" {
-      skip = 0; done = 1; print; next
-    }
-    !skip { print }
-    END { if (!done) exit 3 }
-  ' "$toolbar_view" > "$work/edit"
-  cp "$work/edit" "$toolbar_view"
+  python3 - "$toolbar_view" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+text = path.read_text()
+old = (
+    '  if (features::IsWebUIToolbarEnabled()) {\n'
+    '    toolbar_webview_ = AddChildView(std::make_unique<WebUIToolbarWebView>(\n'
+    '        browser_, chrome::BrowserCommandController::From(browser_),\n'
+    '        std::move(webui_location_bar)));\n'
+    '  }\n')
+if old not in text:
+    raise SystemExit('error: WebUI toolbar block not found in toolbar_view.cc')
+path.write_text(text.replace(
+    old, '  // TMB omits the experimental WebUI toolbar.\n', 1))
+PY
 fi
 
 aim_features="$src/chrome/browser/ui/omnibox/omnibox_next_features.cc"
@@ -264,7 +262,7 @@ copy_changed "$assets/new_tab.html" "$src/chrome/browser/resources/new_tab_page_
 
 settings_visibility="$src/chrome/browser/resources/settings/page_visibility.ts"
 settings_routes="$src/chrome/browser/resources/settings/route.ts"
-settings_menu="$src/chrome/browser/resources/settings/settings_menu/settings_menu.html"
+settings_menu="$src/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts"
 settings_build="$src/chrome/browser/resources/settings/BUILD.gn"
 settings_ui="$src/chrome/browser/ui/webui/settings/settings_ui.cc"
 need "$settings_visibility"
@@ -342,8 +340,8 @@ if ! grep -Fq 'TMB hides the search settings route.' "$settings_routes"; then
   ' "$settings_routes" > "$work/routes"
   copy_changed "$work/routes" "$settings_routes"
 fi
-if ! grep -Fq 'hidden="[[!pageVisibility_.search]]"' "$settings_menu"; then
-  sed -i 's|<a role="menuitem" id="search" href="/search" class="cr-nav-menu-item">|<a role="menuitem" id="search" href="/search" hidden="[[!pageVisibility_.search]]" class="cr-nav-menu-item">|' "$settings_menu"
+if ! grep -Fq 'id="search" href="/search" hidden' "$settings_menu"; then
+  sed -i 's|<a role="menuitem" id="search" href="/search" class="cr-nav-menu-item">|<a role="menuitem" id="search" href="/search" hidden class="cr-nav-menu-item">|g' "$settings_menu"
 fi
 # This helper runs outside createRoutes(), so read the imported visibility map.
 sed -i 's/if (visibility\.safetyHub !== false)/if (pageVisibility?.safetyHub !== false)/' "$settings_routes"
@@ -600,13 +598,13 @@ int LayoutProvider::GetCornerRadiusMetric(Emphasis,
 CPP
 rewrite "$src/ui/views/layout/layout_provider.cc" 'int LayoutProvider::GetCornerRadiusMetric(Emphasis emphasis,' 'TMB square UI: emphasis' "$work/radius1"
 cat > "$work/radius2" <<'CPP'
-int LayoutProvider::GetCornerRadiusMetric(ShapeContextTokens,
+int LayoutProvider::GetCornerRadiusMetric(ShapeContextToken,
                                           const gfx::Size&) const {
   // TMB square UI: shared shape tokens use zero radius.
   return 0;
 }
 CPP
-rewrite "$src/ui/views/layout/layout_provider.cc" 'int LayoutProvider::GetCornerRadiusMetric(ShapeContextTokens id,' 'TMB square UI: shared shape tokens' "$work/radius2"
+rewrite "$src/ui/views/layout/layout_provider.cc" 'int LayoutProvider::GetCornerRadiusMetric(ShapeContextToken id,' 'TMB square UI: shared shape tokens' "$work/radius2"
 cat > "$work/menu_radius" <<'CPP'
 int MenuConfig::CornerRadiusForMenu(const MenuController*) const {
   // TMB square native menus.

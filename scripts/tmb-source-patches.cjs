@@ -221,7 +221,8 @@ function removePasskeysAndInternalUrls(root) {
     + '  // passkeys, security keys, and payment credentials.\n  {\n'
     + '    std::move(callback).Run(blink::mojom::AuthenticatorStatus::NOT_ALLOWED_ERROR,\n'
     + '                            nullptr, nullptr);\n    return;\n  }\n';
-  if (!text.includes('TMB disables all WebAuthn public-key credential creation')) {
+  if (!text.includes('TMB disables all WebAuthn public-key credential creation') &&
+      !text.includes('TMB rejects all WebAuthn credential creation.')) {
     const oldPolicies = [
       '  // TMB disables discoverable passkeys but keeps non-resident security keys.\n'
       + '  const bool tmb_requests_resident_credential =\n      options->is_conditional ||\n'
@@ -318,7 +319,7 @@ function removePasskeysAndInternalUrls(root) {
       '  const bool add_passkey_from_another_device_option =\n'
       + '      webauthn::IsPasskeyFromAnotherDeviceContextMenuEnabled(\n'
       + '          delegate_->GetRenderFrameHost(), params_.form_renderer_id.value(),\n'
-      + '          params_.field_renderer_id.value());\n', '', 'TMB removes passkey fallback menu predicate.', false],
+      + '          params_.field_renderer_id.value());\n', '', 'TMB removes passkey fallback menu predicate.', true],
     ['chrome/browser/ui/autofill/autofill_context_menu_manager.cc',
       '  if (add_passkey_from_another_device_option) {\n'
       + '    menu_model_->AddItemWithStringId(\n'
@@ -327,9 +328,9 @@ function removePasskeysAndInternalUrls(root) {
       + '  }\n', '', 'TMB removes passkey fallback menu item.', true],
     ['chrome/browser/resources/settings/route.ts',
       '    // <if expr="is_win or is_macosx">\n    r.PASSKEYS = r.AUTOFILL.createChild(\'/passkeys\');\n    // </if>\n', '', 'TMB removes Settings passkeys route.', true],
-    ['chrome/browser/resources/settings/autofill_page/autofill_page_index.html',
-      '<if expr="is_win or is_macosx">\n  <settings-passkeys-page slot="view" id="passkeys"\n'
-      + '      data-parent-view-id="parent">\n  </settings-passkeys-page>\n</if>\n\n', '', 'TMB removes Settings passkeys view.', true],
+    ['chrome/browser/resources/settings/autofill_page/autofill_page_index.html.ts',
+      '<if expr="is_win or is_macosx">\n  <settings-passkeys-page slot="view" id="passkeys" data-parent-view-id="parent"\n'
+      + '      route-path="${this.routes_.PASSKEYS.path}">\n  </settings-passkeys-page>\n</if>\n\n', '', 'TMB removes Settings passkeys view.', true],
     ['chrome/browser/resources/settings/autofill_page/autofill_page_index.ts',
       '        // <if expr="is_win or is_macosx">\n        case routes.PASSKEYS:\n'
       + '          this.$.viewManager.switchView(\n              \'passkeys\', \'no-animation\', \'no-animation\');\n'
@@ -345,12 +346,12 @@ function removePasskeysAndInternalUrls(root) {
       '  <pref-toggle-button id="passkeyUpgradeToggle"\n'
       + '      label="$i18n{passkeyUpgradeSettingsToggleLabel}"\n'
       + '      sub-label="$i18n{passkeyUpgradeSettingsToggleSubLabel}"\n'
-      + '      pref="{{prefs.credentials_enable_automatic_passkey_upgrades}}"\n'
-      + '      hidden="[[!prefs.credentials_enable_service.value]]">\n  </pref-toggle-button>\n', '', 'TMB removes passkey upgrade toggle.', true],
+      + '      pref-key="credentials_enable_automatic_passkey_upgrades"\n'
+      + '      ?hidden="${!this.credentialsEnableServicePref_?.value}">\n  </pref-toggle-button>\n', '', 'TMB removes passkey upgrade toggle.', true],
     ['chrome/browser/resources/password_manager/settings_section.html',
-      '  <if expr="is_win or is_macosx">\n    <template is="dom-if" if="[[hasPasskeys_]]" restamp>\n'
-      + '      <cr-link-row id="managePasskeysRow" external\n          class="cr-row settings-cr-link-row" on-click="onManagePasskeysClick_"\n'
-      + '          label="$i18n{managePasskeysLabel}">\n      </cr-link-row>\n    </template>\n  </if>\n', '', 'TMB removes Password Manager manage-passkeys link.', true],
+      '  <if expr="is_win or is_macosx">\n    ${this.hasPasskeys_ ? html`\n'
+      + '      <cr-link-row id="managePasskeysRow" external\n          class="cr-row settings-cr-link-row" @click="${this.onManagePasskeysClick_}"\n'
+      + '          label="$i18n{managePasskeysLabel}">\n      </cr-link-row>\n    ` : \'\'}\n  </if>\n', '', 'TMB removes Password Manager manage-passkeys link.', true],
     ['chrome/browser/ui/webui/password_manager/notification_cards_handler.cc',
       '  notification_cards_.push_back(std::make_unique<PasskeyUnlockPromo>(\n'
       + '      webauthn::PasskeyUnlockManagerFactory::GetForProfile(profile)));\n', '', 'TMB removes passkey unlock promo card.', true],

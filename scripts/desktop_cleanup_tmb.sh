@@ -27,8 +27,8 @@ if ! grep -Fq 'TMB omits removed internal pages from completion.' "$client"; the
 fi
 clear="$src/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_dialog.ts"
 sed_changed "$clear" '/^const ALL_BROWSING_DATATYPES_LIST:/,/^];/ { /  BrowsingDataType.FORM_DATA,/d; /  BrowsingDataType.HOSTED_APPS_DATA,/d; }'
-privacy="$src/chrome/browser/resources/settings/privacy_page/privacy_page.html"
-sed_changed "$privacy" '/    <cr-link-row id="siteSettingsLinkRow"/,/role-description=.*<\/cr-link-row>/d'
+privacy="$src/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts"
+sed_changed "$privacy" '/^  <cr-link-row id="siteSettingsLinkRow"/,/^  <\/cr-link-row>/d'
 recent="$src/chrome/browser/ui/tabs/recent_tabs_sub_menu_model.cc"
 sed_changed "$recent" '/^void RecentTabsSubMenuModel::BuildTabsFromOtherDevices() {$/,/^}/c\void RecentTabsSubMenuModel::BuildTabsFromOtherDevices() {\n  // TMB has no remote-device UI or session-sync fetch.\n}' 's/^bool SortSessionsByRecency(/[[maybe_unused]] bool SortSessionsByRecency(/' '/      session_sync_service_($/,/              browser->GetProfile())),/c\      session_sync_service_(nullptr),' '/    if (HistoryClustersSidePanelCoordinator::IsSupported(/,/    }/d' '/  \/\/ - History to open in side panel\./d'
 # Sync stays disabled even with a previously synced profile.

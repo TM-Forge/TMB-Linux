@@ -123,6 +123,8 @@ node "$SCRIPT_DIR/patch-tmb-source.cjs" downloads "$CHROMIUM_SRC"
 # Keep schemeless address-bar input on https:// for every incremental build.
 node "$SCRIPT_DIR/patch-tmb-source.cjs" https "$CHROMIUM_SRC"
 node "$SCRIPT_DIR/block_extension_installs_tmb.cjs" "$CHROMIUM_SRC"
+# Keep .pak resources uncompressed so UI/startup never pays gzip/brotli decode.
+"$SCRIPT_DIR/uncompressed_resources_tmb.sh" "$CHROMIUM_SRC"
 # Refresh compiled-in site adapters on incremental builds as well.
 "$SCRIPT_DIR/content_shields_tmb.sh" "$CHROMIUM_SRC"
 "$SCRIPT_DIR/controls_scrollbars_tmb.sh" "$CHROMIUM_SRC"
@@ -154,7 +156,21 @@ clang_use_raw_ptr_plugin = false
 clang_use_unsafe_buffers_plugin = false
 init_stack_vars = false
 treat_warnings_as_errors = false
-# Avoid ThinLTO/official build overhead so Chrome fits the 6-hour CI limit.
+# Startup speed: no DCHECK/AllocToken instrumentation in the shipped browser.
+dcheck_always_on = false
+v8_dcheck_always_on = false
+enable_expensive_dchecks = false
+partition_alloc_dcheck_always_on = false
+use_alloc_token = false
+# Favor runtime speed over smaller binaries; WebUI/code cache helps startup.
+optimize_for_size = false
+v8_force_optimize_speed = true
+optimize_webui = true
+enable_webui_generate_code_cache = true
+v8_use_external_startup_data = true
+use_v8_context_snapshot = true
+include_both_v8_snapshots = false
+# Avoid ThinLTO/official build overhead while keeping release optimizations.
 is_official_build = false
 use_thin_lto = false
 enable_extensions = true

@@ -29,8 +29,8 @@ function apply_pin_service(    head, at, close_at, old, new, guard, replacement)
   replace_once(guard, replacement, "TMB pins the default search provider to Bing")
 }
 function apply_pin_editor(    old, new) {
-  old = "  return (url->type() == TemplateURL::NORMAL) &&\n         (url != url_model_->GetDefaultSearchProvider() ||\n          !url_model_->is_default_search_managed()) &&\n         (!url->CreatedByNonDefaultSearchProviderPolicy() ||\n          (url->CanPolicyBeOverridden() && !url->featured_by_policy()));"
-  new = "  return (url->type() == TemplateURL::NORMAL) &&\n         // TMB pins the default search provider, so it is not editable.\n         (url != url_model_->GetDefaultSearchProvider()) &&\n         (!url->CreatedByNonDefaultSearchProviderPolicy() ||\n          (url->CanPolicyBeOverridden() && !url->featured_by_policy()));"
+  old = "  return (url->type() == TemplateURL::NORMAL) &&\n         (url != template_url_service_->GetDefaultSearchProvider() ||\n          !template_url_service_->is_default_search_managed()) &&\n         (!url->CreatedByNonDefaultSearchProviderPolicy() ||\n          (url->CanPolicyBeOverridden() && !url->featured_by_policy()));"
+  new = "  return (url->type() == TemplateURL::NORMAL) &&\n         // TMB pins the default search provider, so it is not editable.\n         (url != template_url_service_->GetDefaultSearchProvider()) &&\n         (!url->CreatedByNonDefaultSearchProviderPolicy() ||\n          (url->CanPolicyBeOverridden() && !url->featured_by_policy()));"
   replace_once(old, new, "TMB pins the default search provider, so it is not editable.")
 }
 function apply_proxy_prefs(    old, new) {
