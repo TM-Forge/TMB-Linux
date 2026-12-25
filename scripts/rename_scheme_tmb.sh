@@ -202,6 +202,21 @@ $constants = [
     "tools/typescript/path_mappings.py",
     "      else 'chrome:'",
     "      else 'tmb:'"
+  ],
+  [
+    "chrome/browser/resources/rewrite_imports.py",
+    "    content = content.replace('//resources/', 'chrome://resources/')",
+    "    content = content.replace('//resources/', 'tmb://resources/')"
+  ],
+  [
+    "ui/webui/resources/tools/bundle_js.py",
+    "  elif not (dep.startswith('chrome://') or dep.startswith('//')):",
+    "  elif not (dep.startswith('tmb://') or dep.startswith('//')):"
+  ],
+  [
+    "ui/webui/resources/tools/bundle_js.py",
+    "    args.host_url = 'chrome://%s/' % args.host",
+    "    args.host_url = 'tmb://%s/' % args.host"
   ]
 ];
 TMB_SCHEME_EDITS
