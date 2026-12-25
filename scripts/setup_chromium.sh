@@ -644,6 +644,7 @@ use_on_device_model_service = false
 enable_constraints = false
 webnn_use_litert = false
 build_tflite_with_xnnpack = false
+build_litert_with_xnnpack = false
 enable_compute_pressure = false
 
 # devtools: skip the closure bundle step (~900 targets, 51 more from WebUI)

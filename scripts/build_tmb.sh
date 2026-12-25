@@ -262,6 +262,7 @@ build_with_internal_optimization_guide = false
 enable_webui_contextual_tasks_composebox = false
 webnn_use_litert = false
 build_tflite_with_xnnpack = false
+build_litert_with_xnnpack = false
 
 # --- nothing dials out ---------------------------------------------------------
 # TMB is meant to be a standalone browser: it does not report, does not update,
