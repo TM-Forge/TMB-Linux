@@ -700,21 +700,8 @@ bool RenderViewContextMenu::IsPrintPreviewEnabled() const {\
   // TMB has no print action.\
   return false;\
 }' "$src/chrome/browser/renderer_context_menu/render_view_context_menu.cc"
-# Remove Inspect Element from the native page context menu. Developer-tools
-# keyboard commands stay unchanged.
-inspect_menu="$src/chrome/browser/renderer_context_menu/render_view_context_menu.cc"
-if ! grep -qF 'TMB removes Inspect Element from the page context menu.' "$inspect_menu"; then
-  awk '
-    /^  menu_model_\.AddItemWithStringId\(IDC_CONTENT_CONTEXT_INSPECTELEMENT,$/ {
-      print "  // TMB removes Inspect Element from the page context menu.";
-      skip = 1; next;
-    }
-    skip && /^ +IDS_CONTENT_CONTEXT_INSPECTELEMENT\);$/ { skip = 0; next; }
-    { print }
-  ' "$inspect_menu" > "$work/inspect-menu.cc"
-  cmp -s "$inspect_menu" "$work/inspect-menu.cc" && { printf "Could not find Inspect Element menu item in %s\n" "$inspect_menu" >&2; exit 1; }
-  cp "$work/inspect-menu.cc" "$inspect_menu"
-fi
+# Inspect Element is already removed by remove_devtools_tmb.sh, which runs
+# inside finalize_minimal_tmb.sh above.
 # Chromium's about:flags table contains a print-only feature that disappears
 # with ENABLE_PRINTING=0; omit that stale row while keeping tmb://flags.
 sed -i '/    {"align-pdf-default-print-settings-with-html",/,/printing::features::kAlignPdfDefaultPrintSettingsWithHTML)}/d' "$src/chrome/browser/about_flags.cc"
