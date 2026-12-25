@@ -311,13 +311,13 @@ EOF
 
 mkdir -p "$TMB_OUT"
 
-# Drop the UBSan hardening configs Chromium adds to every target by default.
-# They slow down compilation significantly and are not needed for TMB.
-BUILDCONFIG="$CHROMIUM_SRC/build/config/BUILDCONFIG.gn"
-if [[ -f "$BUILDCONFIG" ]]; then
-  for cfg in sanitize_c_array_bounds sanitize_return sanitize_unreachable; do
-    sed -i "/^  \"\/\/build\/config\/compiler:${cfg}\",\$/d" "$BUILDCONFIG"
-  done
+# Disable the UBSan hardening cflags while keeping the config targets defined:
+# some third-party BUILD.gn files (wuffs) explicitly remove one of these configs.
+SANITIZERS_GNI="$CHROMIUM_SRC/build/config/sanitizers/sanitizers.gni"
+if [[ -f "$SANITIZERS_GNI" ]]; then
+  if grep -Fq '_condition = !is_ubsan && !is_wasm && is_clang' "$SANITIZERS_GNI"; then
+    sed -i 's/_condition = !is_ubsan && !is_wasm && is_clang/_condition = false \&\& !is_ubsan \&\& !is_wasm \&\& is_clang/' "$SANITIZERS_GNI"
+  fi
 fi
 
 field_err "gn gen" "$TMB_OUT"
