@@ -48,11 +48,11 @@ function apply_proxy_config(    old, new) {
 }
 function apply_proxy_page(    old, new) {
   old = "  <div id=\"proxy\" class=\"cr-row\" @click=\"${this.onProxyClick_}\"\n      ?actionable=\"${this.isProxyDefault_}\">"
-  new = "  <!-- TMB has no proxy. The row is hidden rather than removed so the\n       surrounding Polymer template keeps its shape. -->\n  <div id=\"proxy\" class=\"cr-row\" ?hidden=\"true\" @click=\"${this.onProxyClick_}\"\n      ?actionable=\"${this.isProxyDefault_}\">"
+  new = "  <!-- TMB has no proxy. The row is hidden rather than removed so the\n       surrounding Polymer template keeps its shape. -->\n  <div id=\"proxy\" class=\"cr-row\" hidden @click=\"${this.onProxyClick_}\"\n      ?actionable=\"${this.isProxyDefault_}\">"
   replace_once(old, new, "TMB has no proxy. The row is hidden")
   old = "  <div id=\"proxyMultipleSources\"\n      ?hidden=\"${!this.isProxyEnforcedByMultipleSources_}\">"
-  new = "  <div id=\"proxyMultipleSources\" ?hidden=\"true\">"
-  replace_once(old, new, "<div id=\"proxyMultipleSources\" ?hidden=\"true\">")
+  new = "  <div id=\"proxyMultipleSources\" hidden>"
+  replace_once(old, new, "<div id=\"proxyMultipleSources\" hidden>")
 }
 END {
   if (system("test -f " shell_quote(path))) { print "brand: no such file " path > "/dev/stderr"; exit 2 }

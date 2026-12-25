@@ -567,13 +567,13 @@ $edits = [
   [
     "chrome/browser/resources/settings/languages_page/translate_page.html.ts",
     "  <settings-toggle-button id=\"offerTranslateOtherLanguages\"\n      pref-key=\"translate.enabled\"",
-    "  <!-- TMB does not translate. -->\n  <settings-toggle-button id=\"offerTranslateOtherLanguages\" ?hidden=\"true\"\n      pref-key=\"translate.enabled\"",
+    "  <!-- TMB does not translate. -->\n  <settings-toggle-button id=\"offerTranslateOtherLanguages\" hidden\n      pref-key=\"translate.enabled\"",
     "TMB does not translate."
   ],
   [
     "chrome/browser/resources/settings/languages_page/translate_page.html.ts",
     "<cr-collapse ?opened=\"\${!!this.translateEnabledPref_?.value}\">",
-    "<cr-collapse ?hidden=\"true\" ?opened=\"\${!!this.translateEnabledPref_?.value}\">",
+    "<cr-collapse hidden ?opened=\"\${!!this.translateEnabledPref_?.value}\">",
     ""
   ],
   [
@@ -645,25 +645,25 @@ $edits = [
   [
     "chrome/browser/resources/settings/settings_menu/settings_menu.html.ts",
     "      <a role=\"menuitem\" id=\"people\" href=\"/people\"\n          ?hidden=\"\${this.shouldHideMenuItem_(this.pageVisibility_?.people)}\"\n          class=\"cr-nav-menu-item\">",
-    "      <!-- TMB hides people menu. -->\n      <a role=\"menuitem\" id=\"people\" href=\"/people\"\n          ?hidden=\"\${true}\"\n          class=\"cr-nav-menu-item\">",
+    "      <!-- TMB hides people menu. -->\n      <a role=\"menuitem\" id=\"people\" href=\"/people\"\n          hidden\n          class=\"cr-nav-menu-item\">",
     "TMB hides people menu."
   ],
   [
     "chrome/browser/resources/settings/people_page/people_page.html.ts",
     "        \@click=\"\${this.onSyncClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        ?hidden=\"\${this.shouldHideSyncSetupLinkRow_()}\">",
-    "        \@click=\"\${this.onSyncClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        ?hidden=\"\${true}\">  <!-- TMB hides sync setup. -->",
+    "        \@click=\"\${this.onSyncClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        hidden>  <!-- TMB hides sync setup. -->",
     "TMB hides sync setup."
   ],
   [
     "chrome/browser/resources/settings/people_page/people_page.html.ts",
     "        \@click=\"\${this.onGoogleServicesClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        ?hidden=\"\${!this.shouldHideSyncSetupLinkRow_()}\">",
-    "        \@click=\"\${this.onGoogleServicesClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        ?hidden=\"\${true}\">  <!-- TMB hides google services. -->",
+    "        \@click=\"\${this.onGoogleServicesClick_}\"\n        role-description=\"\$i18n{subpageArrowRoleDescription}\"\n        hidden>  <!-- TMB hides google services. -->",
     "TMB hides google services."
   ],
   [
     "chrome/browser/resources/settings/people_page/people_page.html.ts",
     "      <cr-link-row id=\"manage-google-account\" label=\"\$i18n{manageGoogleAccount}\"\n          ?hidden=\"\${!this.shouldShowGoogleAccount_}\"\n          \@click=\"\${this.onGoogleAccountClick_}\" external>",
-    "      <cr-link-row id=\"manage-google-account\" label=\"\$i18n{manageGoogleAccount}\"\n          ?hidden=\"\${true}\"\n          \@click=\"\${this.onGoogleAccountClick_}\" external>  <!-- TMB hides manage google account. -->",
+    "      <cr-link-row id=\"manage-google-account\" label=\"\$i18n{manageGoogleAccount}\"\n          hidden\n          \@click=\"\${this.onGoogleAccountClick_}\" external>  <!-- TMB hides manage google account. -->",
     "TMB hides manage google account."
   ],
   [

@@ -420,9 +420,9 @@ cat > "$work/ts" <<'TS'
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      const schemeInput = this.shadowRoot!.querySelector<HTMLSelectElement>('#tmbPortScheme');
-      const hostInput = this.shadowRoot!.querySelector<HTMLInputElement>('#tmbPortHost');
-      const portInput = this.shadowRoot!.querySelector<HTMLInputElement>('#tmbPortNumber');
+      const schemeInput = this.shadowRoot.querySelector<HTMLSelectElement>('#tmbPortScheme');
+      const hostInput = this.shadowRoot.querySelector<HTMLInputElement>('#tmbPortHost');
+      const portInput = this.shadowRoot.querySelector<HTMLInputElement>('#tmbPortNumber');
       if (!schemeInput || !hostInput || !portInput) return;
       try {
         const scheme = schemeInput.value;

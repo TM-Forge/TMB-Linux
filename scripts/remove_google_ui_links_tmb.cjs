@@ -542,6 +542,13 @@ edit('chrome/browser/resources/settings/ai_page/dictation_page.html.ts',
       'dictation help anchor',
     ]], ['support.google.com']);
 
+edit('chrome/browser/resources/settings/ai_page/dictation_page.ts',
+    'TMB removes the dictation Google help link.', [[
+      /^    dictationLearnMoreLabel: HTMLAnchorElement,\n/m,
+      '',
+      'dictation help label interface member',
+    ]]);
+
 editAll('chrome/browser/resources/settings/ai_page/ai_mode_search_page.html.ts',
     'TMB removes Google help links from the AI search page.', [[
       /<a href="https:\/\/support\.google\.com\/chrome\?p=ai_mode_search"[\s\S]*?<\/a>/gm,
