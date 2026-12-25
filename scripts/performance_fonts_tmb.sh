@@ -50,10 +50,8 @@ block = '''  // TMB locked balanced performance with Kanit text and JetBrains Mo
       // Thai stays on Kanit even for fixed-width runs; JetBrains Mono has no
       // Thai glyphs and would fall back to Kanit anyway.
       if (std::string(script) == "Thai") family = "Kanit";
-      // Chinese scripts use the minimal CJK fallback family (Simplified ->
-      // SC, Traditional -> TC); Kanit has no Han glyphs.
-      if (std::string(script) == "Hans") family = "Noto Sans SC";
-      if (std::string(script) == "Hant") family = "Noto Sans TC";
+      // Other scripts stay on Kanit and let Chromium/fontconfig choose glyph
+      // fallbacks per machine; no CJK fallback family is hardcoded here.
       SetValue("webkit.webprefs.fonts." + type + "." + script,
                base::Value(family), WriteablePrefStore::DEFAULT_PREF_WRITE_FLAGS);
     }
