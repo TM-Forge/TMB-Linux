@@ -146,7 +146,7 @@ data_gn="$src/chrome/browser/enterprise/data_protection/BUILD.gn"
 if ! grep -Fq 'import("//printing/buildflags/buildflags.gni")' "$data_gn"; then
   sed -i '/import("\/\/extensions\/buildflags\/buildflags.gni")/a\import("//printing/buildflags/buildflags.gni")' "$data_gn"
 fi
-sed -i 's/if (enable_extensions && enterprise_local_content_analysis) {/if (enable_extensions && enterprise_local_content_analysis && enable_printing) {/' "$data_gn"
+sed -i 's/if (enable_extensions && enterprise_local_content_analysis) {/if (enable_extensions \&\& enterprise_local_content_analysis \&\& enable_printing) {/' "$data_gn"
 # Normalize maybe_unused annotations after repeated setup runs.
 sed -E -i 's/(\[\[maybe_unused\]\][[:space:]]+){2,}/[[maybe_unused]] /g' "$src/ui/views/controls/highlight_path_generator.cc" "$src/chrome/browser/ui/views/toolbar/toolbar_view.cc"
 # Safe Browsing remote checks and Enhanced Protection are unavailable in TMB,
