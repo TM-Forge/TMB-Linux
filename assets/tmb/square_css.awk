@@ -2,7 +2,7 @@
 BEGIN { RS="\034"; ORS="" }
 {
   rest=$0; out=""
-  while (match(rest, /border(-[a-z-]+)?-radius:[^;]+;/)) {
+  while (match(rest, /border(-[a-z-]+)?-radius:[^;\n]+;/)) {
     decl=substr(rest,RSTART,RLENGTH)
     name=substr(decl,1,index(decl,":"))
     out=out substr(rest,1,RSTART-1) name " 0 !important;"
