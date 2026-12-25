@@ -436,7 +436,6 @@ cat >> "$work/actions" <<'HEADER'
     case kActionQrCodeGenerator:
     case kActionSharingHubScreenshot:
     case kActionTakeScreenshot:
-    case kActionUnfocusTabGroup:
     case kActionAddNewTabToGroup:
     case kActionCreateNewTabGroup:
     case kActionTabGroupOpenInBrowser:
