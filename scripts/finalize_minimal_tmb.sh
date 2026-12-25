@@ -361,13 +361,22 @@ if ! grep -Fq 'TMB local security has no Google protection controls' "$security_
   cat >> "$security_css" <<'CSS'
 
 /* TMB local security has no Google protection controls or DNS selectors. */
-#safeBrowsingSection, #bundlesRadioGroup, #safeBrowsingRow,
-#safeBrowsingRadioGroup, #standardProtectionDescContainer,
-#enhancedProtectionDescContainer, #passwordsLeakToggle,
-#secureDnsV2Row, #secureDnsRow, #secureDnsSettingOld,
-#secureDnsSettingNew, settings-secure-dns,
-#advancedProtectionProgramLinkRow, #advancedProtectionProgramLink,
-#improveSecurity, #safeBrowsingReportingToggle,
+#safeBrowsingSection,
+#bundlesRadioGroup,
+#safeBrowsingRow,
+#safeBrowsingRadioGroup,
+#standardProtectionDescContainer,
+#enhancedProtectionDescContainer,
+#passwordsLeakToggle,
+#secureDnsV2Row,
+#secureDnsRow,
+#secureDnsSettingOld,
+#secureDnsSettingNew,
+settings-secure-dns,
+#advancedProtectionProgramLinkRow,
+#advancedProtectionProgramLink,
+#improveSecurity,
+#safeBrowsingReportingToggle,
 #safeBrowsingExtendedReportingControl {
   display: none !important;
 }
