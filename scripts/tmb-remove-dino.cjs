@@ -223,7 +223,7 @@ function patchNetErrorCoreH(s) {
   const marker = '// TMB removes offline dinosaur renderer support.';
   if (s.includes(marker)) return s;
   s = s.replace('    EASTER_EGG,\n', '');
-  s = subOnce(s, /    \/\/ Tell the currently displayed error page about the user's current easter\n    \/\/ egg game high score .*?\n    virtual void RequestEasterEggHighScore\(\) = 0;\n\n/m, '', 'net_error_helper_core.h', 'renderer high-score delegate methods');
+  s = subOnce(s, /    \/\/ Tell the currently displayed error page about the user's current easter\n    \/\/ egg game high score [\s\S]*?\n    virtual void RequestEasterEggHighScore\(\) = 0;\n\n/m, '', 'net_error_helper_core.h', 'renderer high-score delegate methods');
   s = subOnce(s, /  \/\/ Notifies \|this\| about the current high score that's saved in the user's\n  \/\/ synced preferences\.\n  void OnEasterEggHighScoreReceived\(int high_score\);\n\n/m, '', 'net_error_helper_core.h', 'renderer high-score callback declaration');
   return s + '\n' + marker + '\n';
 }
@@ -237,7 +237,7 @@ function patchNetErrorCoreCc(s) {
 function patchPageControllerH(s) {
   const marker = '// TMB removes offline dinosaur page-controller methods.';
   if (s.includes(marker)) return s;
-  s = subOnce(s, /    \/\/ Save a new high score for the easer egg game .*?\n    virtual void ResetEasterEggHighScore\(\) = 0;\n\n/m, '', 'net_error_page_controller.h', 'page-controller high-score delegate methods');
+  s = subOnce(s, /    \/\/ Save a new high score for the easer egg game [\s\S]*?\n    virtual void ResetEasterEggHighScore\(\) = 0;\n\n/m, '', 'net_error_page_controller.h', 'page-controller high-score delegate methods');
   s = subOnce(s, /  \/\/ Track easter egg plays and high scores\.\n  bool TrackEasterEgg\(\);\n  bool UpdateEasterEggHighScore\(int high_score\);\n  bool ResetEasterEggHighScore\(\);\n\n/m, '', 'net_error_page_controller.h', 'page-controller high-score declarations');
   return s + '\n' + marker + '\n';
 }
@@ -347,7 +347,7 @@ const patches = [
   ['chrome/renderer/net/net_error_helper_core_unittest.cc', cleanStaleGameComments],
   ['chrome/common/BUILD.gn', removeMojomTarget],
 ];
-for (const [file, transform] of patches) edit(file.includes('/') ? root : root, file, transform, false);
+for (const [file, transform] of patches) edit(file, transform, false);
 
 for (const relative of [
   'components/neterror/resources/dino_game',
