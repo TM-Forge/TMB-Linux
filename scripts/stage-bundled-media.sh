@@ -343,16 +343,14 @@ mesa_config=""
 for candidate in "$mesa_pkg_root/configuration.txt" "$mesa_pkg_root/../configuration.txt"; do
   if [[ -s $candidate ]]; then mesa_config="$candidate"; break; fi
 done
-mesa_commit=""
-if [[ -n $mesa_config ]]; then
-  [[ -n $MESA_TAG ]] || MESA_TAG="$(sed -nE 's/^tag=([^[:space:]]+)$/\1/p' "$mesa_config" | head -n1)"
-  mesa_commit="$(sed -nE 's/^commit=([0-9a-f]{40})$/\1/p' "$mesa_config" | head -n1)"
+if [[ -n $mesa_config && -z $MESA_TAG ]]; then
+  MESA_TAG="$(sed -nE 's/^tag=([^[:space:]]+)$/\1/p' "$mesa_config" | head -n1)"
 fi
 [[ -n $MESA_TAG ]] || MESA_TAG="mesa-$mesa_version"
-printf '{"tag":"%s","version":"%s","commit":"%s","gallium_drivers":"radeonsi","vulkan_drivers":"amd","vaapi_driver":"radeonsi","vulkan_icd":"share/vulkan/icd.d/radeon_icd.x86_64.json"}\n' \
-  "$MESA_TAG" "$mesa_version" "${mesa_commit:-unknown}" >"$OUT/mesa/manifest.json"
+printf '{"tag":"%s","version":"%s","gallium_drivers":"radeonsi","vulkan_drivers":"amd","vaapi_driver":"radeonsi","vulkan_icd":"share/vulkan/icd.d/radeon_icd.x86_64.json"}\n' \
+  "$MESA_TAG" "$mesa_version" >"$OUT/mesa/manifest.json"
 [[ -s "$OUT/mesa/share/vulkan/icd.d/radeon_icd.x86_64.json" ]] ||
   die 'AMD Vulkan ICD JSON is missing'
 
-printf 'Staged bundled runtime: FFmpeg %s (%s), libva %s, AMD Mesa %s (%s)\n' \
-  "$FFMPEG_TAG" "$FFMPEG_COMMIT" "${LIBVA_VERSION:-unknown}" "$mesa_version" "${mesa_commit:-unknown}"
+printf 'Staged bundled runtime: FFmpeg %s (%s), libva %s, AMD Mesa %s\n' \
+  "$FFMPEG_TAG" "$FFMPEG_COMMIT" "${LIBVA_VERSION:-unknown}" "$mesa_version"
