@@ -1,5 +1,5 @@
-# Plain CSS and procedural cosmetic rules. Scriptlets, HTML filters and
-# unsupported injection syntax are not compiled.
+# Plain CSS, procedural, HTML-filter and scriptlet cosmetic rules. Unsupported
+# scriptlet-injection syntax is not compiled.
 function is_procedural(selector) {
   return selector ~ /:(has-text|contains|-abp-contains|xpath|-abp-properties|upward|remove|style|matches-css|matches-attr|matches-path|watch-attr|others|min-text-length|nth-ancestor|if-not|if)\(/
 }
@@ -97,8 +97,13 @@ BEGIN {
     next
   }
   if (selector == "") next
-  if (selector ~ /^\+js\(/ || selector ~ /^\^/) next
-  if (selector ~ /[{}]/) {
+  if (selector ~ /^\+js\(/) {
+    kind = (kind == 1 ? 11 : 10)
+  } else if (selector ~ /^\^/) {
+    selector = substr(selector, 2)
+    if (selector == "") next
+    kind = (kind == 1 ? 9 : 8)
+  } else if (selector ~ /[{}]/) {
     if (selector ~ /\{[^{}]*\}[ \t]*$/) {
       brace_pos = match(selector, /\{[^{}]*\}[ \t]*$/)
       inside = substr(selector, brace_pos + 1)
@@ -123,6 +128,7 @@ BEGIN {
       kind = (kind == 1 ? 5 : 4)
     }
   }
+  # kinds 8/9 = HTML filter block/exception, 10/11 = scriptlet block/exception.
   if (scope !~ /^[a-zA-Z0-9.,_~*-]*$/) next
   gsub(/\t/, " ", selector)
   printf "%s\t%s\t%d\n", tolower(scope), selector, kind

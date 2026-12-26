@@ -71,7 +71,8 @@ inline std::string BuildCSS(std::string_view host) {
     if (!ScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) return {};
     if (rule.kind == 2) generic_disabled = true;
-    if (rule.kind == 1 || rule.kind == 5) exceptions.insert(rule.selector);
+    if (rule.kind == 1 || rule.kind == 5 || rule.kind == 9 || rule.kind == 11)
+      exceptions.insert(rule.selector);
   }
   for (const auto& rule : kCosmeticRules) {
     if (rule.kind != 0 || (generic_disabled && rule.scope.empty()) ||
@@ -94,13 +95,15 @@ inline std::string BuildProceduralRules(std::string_view host) {
     if (!ScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) { hide_all = true; break; }
     if (rule.kind == 2) generic_disabled = true;
-    if (rule.kind == 1 || rule.kind == 5) exceptions.insert(rule.selector);
+    if (rule.kind == 1 || rule.kind == 5 || rule.kind == 9 || rule.kind == 11)
+      exceptions.insert(rule.selector);
   }
   if (hide_all) return {};
   std::string json = "[";
   bool first = true;
   for (const auto& rule : kCosmeticRules) {
-    if (rule.kind != 4 && rule.kind != 6) continue;
+    if (rule.kind != 4 && rule.kind != 6 && rule.kind != 8 &&
+        rule.kind != 10) continue;
     if ((generic_disabled && rule.scope.empty()) ||
         !ScopeApplies(host, rule.scope) || exceptions.contains(rule.selector))
       continue;

@@ -314,11 +314,491 @@
     return findAll(selector, root);
   }
 
+
+  const domTasks = [];
+  let scriptletsStarted = false;
+
+  function trimArg(value) {
+    return String(value == null ? '' : value).trim();
+  }
+
+  function splitScriptletArgs(text) {
+    const args = [];
+    let current = '';
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '\\' && i + 1 < text.length && text[i + 1] === ',') {
+        current += ',';
+        i++;
+        continue;
+      }
+      if (c === ',') {
+        args.push(current);
+        current = '';
+        continue;
+      }
+      current += c;
+    }
+    args.push(current);
+    return args.map(trimArg);
+  }
+
+  function stripArgQuotes(value) {
+    if (value.length >= 2 &&
+        ((value[0] === "'" && value[value.length - 1] === "'") ||
+         (value[0] === '"' && value[value.length - 1] === '"'))) {
+      return value.slice(1, -1);
+    }
+    return value;
+  }
+
+  function makeMatcher(value) {
+    const raw = stripArgQuotes(trimArg(value));
+    if (raw.length >= 2 && raw[0] === '/') {
+      const last = raw.lastIndexOf('/');
+      if (last > 0) {
+        const body = raw.slice(1, last);
+        const flags = raw.slice(last + 1);
+        try {
+          const re = new RegExp(body, flags);
+          return { test: (text) => { try { return re.test(String(text)); } catch (e) { return false; } } };
+        } catch (e) {}
+      }
+    }
+    const literal = raw.replace(/\\([,)])/g, '$1');
+    return { test: (text) => String(text).includes(literal) };
+  }
+
+  function resolveChain(chain) {
+    const parts = String(chain || '').split('.').filter(Boolean);
+    if (!parts.length) return null;
+    let parent = window;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const key = parts[i];
+      let next = null;
+      try { next = parent[key]; } catch (e) {}
+      if (next == null) {
+        try { parent[key] = {}; next = parent[key]; } catch (e) { return null; }
+      }
+      parent = next;
+    }
+    return { target: parent, prop: parts[parts.length - 1] };
+  }
+
+  function scriptletValue(token) {
+    const value = trimArg(token);
+    if (value === 'noopFunc') return function () {};
+    if (value === 'emptyObj' || value === '{}') return {};
+    if (value === 'undefined') return undefined;
+    if (value === 'null') return null;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    if ((value.startsWith("'") && value.endsWith("'")) ||
+        (value.startsWith('"') && value.endsWith('"'))) {
+      return value.slice(1, -1);
+    }
+    return value;
+  }
+
+  function defineValue(target, prop, value) {
+    try {
+      Object.defineProperty(target, prop, {
+        configurable: true, enumerable: true,
+        get: () => value, set: () => {},
+      });
+    } catch (e) {
+      try { target[prop] = value; } catch (e2) {}
+    }
+  }
+
+  function scriptletSet(chain, token) {
+    const loc = resolveChain(chain);
+    if (!loc) return;
+    defineValue(loc.target, loc.prop, scriptletValue(token));
+  }
+
+  function scriptletSetLocalStorage(key, token) {
+    try {
+      const value = stripArgQuotes(token);
+      if (value === '$remove$') window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, value);
+    } catch (e) {}
+  }
+
+  function scriptletSetCookie(args, forceReload) {
+    const name = args[0];
+    if (!name) return;
+    const value = args.length > 1 ? args[1] : '';
+    const path = args.length > 2 && args[2] ? args[2] : '/';
+    try {
+      document.cookie = name + '=' + value + '; path=' + path + '; SameSite=Lax';
+    } catch (e) {}
+    const shouldReload = forceReload || args.includes('reload');
+    if (shouldReload) {
+      try {
+        const marker = '__tmb_cookie_reload_' + name;
+        if (!window.sessionStorage.getItem(marker)) {
+          window.sessionStorage.setItem(marker, '1');
+          window.location.reload();
+        }
+      } catch (e) {}
+    }
+  }
+
+  function scriptletCookieRemover(patternArg) {
+    const match = makeMatcher(patternArg);
+    try {
+      const cookies = document.cookie ? document.cookie.split(';') : [];
+      for (const item of cookies) {
+        const name = item.split('=')[0].trim();
+        if (name && match.test(name)) {
+          document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+        }
+      }
+    } catch (e) {}
+  }
+
+  function scriptletAbortCurrent(chain, needleArg) {
+    const loc = resolveChain(chain);
+    if (!loc) return;
+    const match = makeMatcher(needleArg);
+    const contextText = () => {
+      let text = '';
+      try { text += (document.currentScript && document.currentScript.textContent) || ''; } catch (e) {}
+      try { text += ' ' + (new Error().stack || ''); } catch (e) {}
+      return text;
+    };
+    let original;
+    try { original = loc.target[loc.prop]; } catch (e) {}
+    if (typeof original === 'function') {
+      const wrapped = function (...args) {
+        const text = contextText() + ' ' + args.map((a) => String(a)).join(' ');
+        if (match.test(text)) throw new Error('TMB scriptlet abort');
+        return original.apply(this, args);
+      };
+      try {
+        Object.defineProperty(loc.target, loc.prop, {
+          configurable: true, writable: true, value: wrapped,
+        });
+      } catch (e) {
+        try { loc.target[loc.prop] = wrapped; } catch (e2) {}
+      }
+      return;
+    }
+    let stored = original;
+    try {
+      Object.defineProperty(loc.target, loc.prop, {
+        configurable: true,
+        get: () => {
+          if (match.test(contextText())) throw new Error('TMB scriptlet abort');
+          return stored;
+        },
+        set: (value) => {
+          if (match.test(contextText())) throw new Error('TMB scriptlet abort');
+          stored = value;
+        },
+      });
+    } catch (e) {}
+  }
+
+  function scriptletAbortOnStack(chain, needleArg) {
+    const loc = resolveChain(chain);
+    if (!loc) return;
+    const match = makeMatcher(needleArg);
+    const stackText = () => {
+      try { return new Error().stack || ''; } catch (e) { return ''; }
+    };
+    let original;
+    try { original = loc.target[loc.prop]; } catch (e) {}
+    if (typeof original === 'function') {
+      const wrapped = function (...args) {
+        if (match.test(stackText())) throw new Error('TMB scriptlet abort');
+        return original.apply(this, args);
+      };
+      try {
+        Object.defineProperty(loc.target, loc.prop, {
+          configurable: true, writable: true, value: wrapped,
+        });
+      } catch (e) {
+        try { loc.target[loc.prop] = wrapped; } catch (e2) {}
+      }
+      return;
+    }
+    let stored = original;
+    try {
+      Object.defineProperty(loc.target, loc.prop, {
+        configurable: true,
+        get: () => {
+          if (match.test(stackText())) throw new Error('TMB scriptlet abort');
+          return stored;
+        },
+        set: (value) => {
+          if (match.test(stackText())) throw new Error('TMB scriptlet abort');
+          stored = value;
+        },
+      });
+    } catch (e) {}
+  }
+
+  function scriptletAbortOnPropertyWrite(chain) {
+    const loc = resolveChain(chain);
+    if (!loc) return;
+    let stored;
+    try { stored = loc.target[loc.prop]; } catch (e) {}
+    try {
+      Object.defineProperty(loc.target, loc.prop, {
+        configurable: true,
+        get: () => stored,
+        set: () => { throw new Error('TMB scriptlet blocked write'); },
+      });
+    } catch (e) {}
+  }
+
+  function scriptletAddEventListenerDefuser(typeArg, callbackArg) {
+    if (!window.EventTarget || !window.EventTarget.prototype.addEventListener) return;
+    const typeMatch = makeMatcher(typeArg);
+    const callbackMatch = callbackArg ? makeMatcher(callbackArg) : null;
+    const original = window.EventTarget.prototype.addEventListener;
+    window.EventTarget.prototype.addEventListener = function (type, listener, options) {
+      if (typeMatch.test(String(type))) {
+        let source = '';
+        try {
+          source = typeof listener === 'function'
+              ? Function.prototype.toString.call(listener)
+              : String(listener);
+        } catch (e) {}
+        if (!callbackMatch || callbackMatch.test(source)) return;
+      }
+      return original.call(this, type, listener, options);
+    };
+  }
+
+  function scriptletPreventInnerHTML(selector, patternArg) {
+    if (!window.Element || !window.Element.prototype) return;
+    const desc = Object.getOwnPropertyDescriptor(window.Element.prototype, 'innerHTML');
+    if (!desc || !desc.set) return;
+    const match = makeMatcher(patternArg);
+    try {
+      Object.defineProperty(window.Element.prototype, 'innerHTML', {
+        configurable: true,
+        get: desc.get,
+        set: function (value) {
+          let applies = selector === '*' || selector === '';
+          if (!applies) {
+            try { applies = this.matches(selector); } catch (e) {}
+          }
+          if (applies && match.test(String(value))) return;
+          return desc.set.call(this, value);
+        },
+      });
+    } catch (e) {}
+  }
+
+  function scriptletNoSetTimeout(patternArg) {
+    const match = makeMatcher(patternArg);
+    const original = window.setTimeout;
+    if (typeof original !== 'function') return;
+    window.setTimeout = function (handler, delay, ...args) {
+      let source = '';
+      try {
+        source = typeof handler === 'function'
+            ? Function.prototype.toString.call(handler) : String(handler);
+      } catch (e) {}
+      if (match.test(source)) return 0;
+      return original.call(window, handler, delay, ...args);
+    };
+  }
+
+  function scriptletNoFetchIf(patternArg) {
+    const match = makeMatcher(patternArg);
+    const original = window.fetch;
+    if (typeof original !== 'function') return;
+    window.fetch = function (input, init) {
+      let url = '';
+      try { url = typeof input === 'string' ? input : (input && input.url) || String(input); } catch (e) {}
+      if (match.test(url)) {
+        if (typeof window.Response === 'function') {
+          try { return Promise.resolve(new window.Response('', { status: 200 })); } catch (e) {}
+        }
+        return Promise.resolve({
+          ok: true, status: 200, text: () => Promise.resolve(''),
+          json: () => Promise.resolve({}),
+        });
+      }
+      return original.apply(this, arguments);
+    };
+  }
+
+  function scriptletNoXhrIf(patternArg) {
+    if (!window.XMLHttpRequest || !window.XMLHttpRequest.prototype) return;
+    const match = makeMatcher(patternArg);
+    const proto = window.XMLHttpRequest.prototype;
+    const originalOpen = proto.open;
+    const originalSend = proto.send;
+    proto.open = function (method, url) {
+      this.__tmbUrl = String(url || '');
+      return originalOpen.apply(this, arguments);
+    };
+    proto.send = function () {
+      if (match.test(this.__tmbUrl || '')) {
+        const xhr = this;
+        setTimeout(() => {
+          try {
+            Object.defineProperty(xhr, 'readyState', { configurable: true, value: 4 });
+            Object.defineProperty(xhr, 'status', { configurable: true, value: 200 });
+            if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange();
+            if (typeof xhr.onload === 'function') xhr.onload();
+            xhr.dispatchEvent(new Event('load'));
+          } catch (e) {}
+        }, 0);
+        return;
+      }
+      return originalSend.apply(this, arguments);
+    };
+  }
+
+  function scriptletJsonEdit(pathArg) {
+    const match = String(pathArg || '').match(/key\s*==\s*["']([^"']+)["']/);
+    if (!match) return;
+    const targetKey = match[1];
+    const original = JSON.parse;
+    if (typeof original !== 'function') return;
+    const scrub = (value) => {
+      if (Array.isArray(value)) {
+        const out = [];
+        for (const item of value) {
+          if (item && typeof item === 'object' && item.key === targetKey) continue;
+          out.push(scrub(item));
+        }
+        return out;
+      }
+      if (value && typeof value === 'object') {
+        for (const key of Object.keys(value)) value[key] = scrub(value[key]);
+      }
+      return value;
+    };
+    JSON.parse = function (text, reviver) {
+      const parsed = original.call(JSON, text, reviver);
+      return scrub(parsed);
+    };
+  }
+
+  function scriptletRemoveAttribute(attr, selector) {
+    if (!attr) return;
+    const task = () => {
+      for (const el of findAll(selector || '*')) {
+        try { el.removeAttribute(attr); } catch (e) {}
+      }
+    };
+    task();
+    domTasks.push(task);
+  }
+
+  function scriptletRemoveNodeText(selector, patternArg) {
+    const match = makeMatcher(patternArg);
+    const task = () => {
+      for (const el of findAll(selector || '*')) {
+        const text = el.textContent || '';
+        if (!match.test(text)) continue;
+        if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') {
+          try { el.remove(); } catch (e) {}
+          continue;
+        }
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        let node;
+        while ((node = walker.nextNode())) {
+          if (match.test(node.nodeValue || '')) nodes.push(node);
+        }
+        for (const n of nodes) {
+          try { if (n.parentNode) n.parentNode.removeChild(n); } catch (e) {}
+        }
+      }
+    };
+    task();
+    domTasks.push(task);
+  }
+
+  function runScriptlet(selector) {
+    let spec = String(selector || '').trim();
+    if (!spec.startsWith('+js(') || !spec.endsWith(')')) return;
+    spec = spec.slice(4, -1);
+    const args = splitScriptletArgs(spec);
+    if (!args.length) return;
+    const name = args[0];
+    const rest = args.slice(1);
+    try {
+      switch (name) {
+        case 'set':
+        case 'set-constant':
+          scriptletSet(rest[0], rest[1]);
+          break;
+        case 'set-local-storage-item':
+          scriptletSetLocalStorage(rest[0], rest[1]);
+          break;
+        case 'set-cookie':
+          scriptletSetCookie(rest, false);
+          break;
+        case 'set-cookie-reload':
+          scriptletSetCookie(rest, true);
+          break;
+        case 'cookie-remover':
+          scriptletCookieRemover(rest[0]);
+          break;
+        case 'acs':
+        case 'acis':
+        case 'abort-current-inline-script':
+          scriptletAbortCurrent(rest[0], rest[1]);
+          break;
+        case 'aost':
+          scriptletAbortOnStack(rest[0], rest[1]);
+          break;
+        case 'aopw':
+          scriptletAbortOnPropertyWrite(rest[0]);
+          break;
+        case 'aeld':
+          scriptletAddEventListenerDefuser(rest[0], rest[1]);
+          break;
+        case 'prevent-innerHTML':
+          scriptletPreventInnerHTML(stripArgQuotes(rest[0] || '*'), rest[1]);
+          break;
+        case 'nostif':
+          scriptletNoSetTimeout(rest[0]);
+          break;
+        case 'no-fetch-if':
+          scriptletNoFetchIf(rest[0]);
+          break;
+        case 'no-xhr-if':
+          scriptletNoXhrIf(rest[0]);
+          break;
+        case 'json-edit':
+          scriptletJsonEdit(rest[0]);
+          break;
+        case 'ra':
+          scriptletRemoveAttribute(rest[0], rest[1]);
+          break;
+        case 'rmnt':
+          scriptletRemoveNodeText(rest[0], rest[1]);
+          break;
+        default:
+          break;
+      }
+    } catch (e) { /* scriptlets must never break the page */ }
+  }
+
   function applyRules(rules) {
+    if (!scriptletsStarted) {
+      scriptletsStarted = true;
+      for (const item of rules) {
+        const selector = Array.isArray(item) ? item[0] : item;
+        const kind = Array.isArray(item) ? item[1] : 4;
+        if (kind === 10) runScriptlet(selector);
+      }
+    }
     for (const item of rules) {
       const selector = Array.isArray(item) ? item[0] : item;
       let kind = Array.isArray(item) ? item[1] : 4;
-      if (!selector) continue;
+      if (!selector || kind === 10) continue;
       try {
         const stylePseudo = findTopLevelPseudo(selector, ['style']);
         if (stylePseudo) {
@@ -329,10 +809,22 @@
         }
         const targets = select(selector);
         if (kind === 6) continue;
+        if (kind === 8) {
+          for (const el of targets) {
+            try {
+              if (el.tagName === 'SCRIPT') el.type = 'javascript/blocked';
+              el.remove();
+            } catch (e) {}
+          }
+          continue;
+        }
         for (const el of targets) {
           try { el.style.setProperty('display', 'none', 'important'); } catch (e) {}
         }
       } catch (e) { /* keep applying remaining rules */ }
+    }
+    for (const task of domTasks) {
+      try { task(); } catch (e) {}
     }
   }
 

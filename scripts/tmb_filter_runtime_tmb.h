@@ -971,8 +971,7 @@ inline bool TmbCosmeticScopeAllowed(std::string_view scope) {
 }
 
 inline bool TmbCosmeticSelectorInvalid(std::string_view selector) {
-  if (selector.empty() || selector.starts_with("+js(") ||
-      selector.starts_with("^")) return true;
+  if (selector.empty()) return true;
   for (char c : selector) {
     if (c == '{' || c == '}') return true;
   }
@@ -1156,7 +1155,23 @@ inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
       continue;
     }
     std::string clean(selector);
-    if (clean.find('{') != std::string::npos || clean.find('}') != std::string::npos) {
+    bool scriptlet = false;
+    bool html_filter = false;
+    if (clean.rfind("+js(", 0) == 0) {
+      scriptlet = true;
+      kind = (kind == 1 ? 11 : 10);
+    } else if (!clean.empty() && clean[0] == '^') {
+      clean.erase(0, 1);
+      html_filter = true;
+      kind = (kind == 1 ? 9 : 8);
+      if (clean.empty()) {
+        if (newline == text.size()) break;
+        continue;
+      }
+    }
+    if (!scriptlet && !html_filter &&
+        (clean.find('{') != std::string::npos ||
+         clean.find('}') != std::string::npos)) {
       size_t end = clean.size();
       while (end > 0 && (clean[end - 1] == ' ' || clean[end - 1] == '\t')) --end;
       bool parsed = false;
@@ -1188,7 +1203,7 @@ inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
         continue;
       }
     }
-    if (TmbCosmeticSelectorInvalid(clean)) {
+    if (!scriptlet && !html_filter && TmbCosmeticSelectorInvalid(clean)) {
       if (newline == text.size()) break;
       continue;
     }
@@ -1285,7 +1300,8 @@ inline std::string BuildCosmeticCSS(const FilterData& data,
     if (!TmbRuntimeScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) return {};
     if (rule.kind == 2) generic_disabled = true;
-    if (rule.kind == 1 || rule.kind == 5) exceptions.insert(rule.selector);
+    if (rule.kind == 1 || rule.kind == 5 || rule.kind == 9 || rule.kind == 11)
+      exceptions.insert(rule.selector);
   }
   for (const auto& rule : data.cosmetic_rules) {
     if (rule.kind != 0 || (generic_disabled && rule.scope.empty()) ||
@@ -1312,13 +1328,15 @@ inline std::string BuildProceduralRules(const FilterData& data,
     if (!TmbRuntimeScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) { hide_all = true; break; }
     if (rule.kind == 2) generic_disabled = true;
-    if (rule.kind == 1 || rule.kind == 5) exceptions.insert(rule.selector);
+    if (rule.kind == 1 || rule.kind == 5 || rule.kind == 9 || rule.kind == 11)
+      exceptions.insert(rule.selector);
   }
   if (hide_all) return {};
   std::string json = "[";
   bool first = true;
   for (const auto& rule : data.cosmetic_rules) {
-    if (rule.kind != 4 && rule.kind != 6) continue;
+    if (rule.kind != 4 && rule.kind != 6 && rule.kind != 8 &&
+        rule.kind != 10) continue;
     if ((generic_disabled && rule.scope.empty()) ||
         !TmbRuntimeScopeApplies(host, rule.scope) ||
         exceptions.contains(rule.selector)) continue;
