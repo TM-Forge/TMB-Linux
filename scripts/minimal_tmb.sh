@@ -624,56 +624,9 @@ find "$src/chrome/browser/resources" "$src/ui/webui/resources" -type f \( -name 
   fi
 done
 
-# Extract conservative, supported domain rules from pinned local filter lists.
-for kind in always thirdparty exceptions; do : > "$work/$kind"; done
-awk -v dir="$work" '
-  /^\|\|/ || /^@@\|\|/ {
-    line=$0; exception=(line ~ /^@@/); sub(/^@@/,"",line); sub(/^\|\|/,"",line);
-    n=split(line,parts,"\\^"); if(n!=2)next;
-    host=tolower(parts[1]); options=parts[2];
-    if(host !~ /^[a-z0-9][a-z0-9.-]*\.[a-z][a-z]+$/)next;
-    if(options=="")kind=(exception?"exceptions":"always");
-    else if(!exception && options=="$third-party")kind="thirdparty";
-    else next;
-    print host >> (dir "/" kind);
-  }
-' "$assets/blocklists/easylist.txt" "$assets/blocklists/easyprivacy.txt"
-for kind in always thirdparty exceptions; do LC_ALL=C sort -u "$work/$kind" > "$work/$kind.sorted"; done
-cat > "$work/privacy" <<'HEADER'
-// TMB local EasyList/EasyPrivacy domain filtering; no online classification.
-#ifndef NET_URL_REQUEST_TMB_PRIVACY_FILTER_H_
-#define NET_URL_REQUEST_TMB_PRIVACY_FILTER_H_
-#include <algorithm>
-#include <iterator>
-#include <string_view>
-namespace net::tmb {
-HEADER
-for kind in always thirdparty exceptions; do
-  printf 'inline const std::string_view %s[] = {"",\n' "$kind" >> "$work/privacy"
-  sed 's/^/  "/;s/$/",/' "$work/$kind.sorted" >> "$work/privacy"
-  printf '};\n' >> "$work/privacy"
-done
-cat >> "$work/privacy" <<'HEADER'
-template <size_t N>
-inline bool MatchesDomain(std::string_view host, const std::string_view (&rules)[N]) {
-  while (!host.empty()) {
-    if (std::binary_search(std::begin(rules), std::end(rules), host)) return true;
-    const auto dot = host.find('.');
-    if (dot == std::string_view::npos) break;
-    host.remove_prefix(dot + 1);
-  }
-  return false;
-}
-inline bool ShouldBlock(std::string_view host, bool is_third_party) {
-  if (host.ends_with('.')) host.remove_suffix(1);
-  if (MatchesDomain(host, exceptions)) return false;
-  return MatchesDomain(host, always) ||
-         (is_third_party && MatchesDomain(host, thirdparty));
-}
-}  // namespace net::tmb
-#endif
-HEADER
-copy_changed "$work/privacy" "$src/net/url_request/tmb_privacy_filter.h"
+# TMB Shields network hook. shields_drm_tmb.sh (run by
+# finalize_minimal_tmb.sh below) installs the full compiled EasyList/EasyPrivacy
+# tables; only the call site is inserted here for it to rewrite.
 include "$src/net/url_request/url_request_job_factory.cc" 'net/url_request/tmb_privacy_filter.h'
 cat > "$work/network" <<'CPP'
     // TMB local network shields, applied again after redirects.
@@ -692,7 +645,7 @@ sed -i 's/request->url().host_piece()/request->url().host()/' "$src/net/url_requ
 node "$root/scripts/inline_app_branding.cjs" "$src" tmb "$root"
 "$root/scripts/finalize_minimal_tmb.sh" "$src"
 
-printf 'TMB minimal UI and local privacy patch applied; %s ad/tracker domain rules, %s third-party domain rules.\n' "$(wc -l < "$work/always.sorted")" "$(wc -l < "$work/thirdparty.sorted")"
+printf 'TMB minimal UI and local privacy patch applied.\n'
 # Printing is disabled in GN; keep Chromium's context-menu print gate inert.
 sed -i '/^bool RenderViewContextMenu::IsPrintPreviewEnabled() const {$/,/^}/c\
 bool RenderViewContextMenu::IsPrintPreviewEnabled() const {\

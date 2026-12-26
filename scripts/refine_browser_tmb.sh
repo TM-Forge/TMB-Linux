@@ -36,8 +36,6 @@ rewrite() {
 }
 # Google websites and their dependencies remain usable; browser telemetry is
 # disabled at its source. Ad/tracker filtering still uses the local rules.
-privacy="$src/net/url_request/tmb_privacy_filter.h"
-sed_changed "$privacy" '/^inline bool IsGoogleEndpoint(/,/^}/d' '/  if (IsGoogleEndpoint(host)) return true;/d'
 
 # Remove the requested sections through native Settings visibility and routing.
 sed_changed "$src/chrome/browser/resources/settings/page_visibility.ts" \

@@ -75,7 +75,6 @@ BEGIN {
     if (pat ~ /^(@@)?\|\|/ || $0 ~ /^@@\|\|/) next
   }
   if ($0 ~ /^\|\|/) next
-  marker_len = 0
   kind = 0
   if ((pos = index($0, "#@?#")) > 0) {
     scope = substr($0, 1, pos - 1)

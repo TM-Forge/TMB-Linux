@@ -154,7 +154,6 @@
     const textPseudo = findTopLevelPseudo(inner, TEXT_NAMES);
     if (textPseudo) {
       const base = stripProcedural(inner.slice(0, textPseudo.start)).trim();
-      let suffix = '';
       const scope = base || '*';
       const candidates = findAll(':scope ' + scope, candidate);
       for (const el of candidates) {
