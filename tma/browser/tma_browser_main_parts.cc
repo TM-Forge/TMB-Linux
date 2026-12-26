@@ -25,10 +25,10 @@ namespace tma {
 
 namespace {
 
-// Percent-encoded fallback page, shown when the startup URL baked into this
-// build is not usable. scripts/setup_chromium.sh rejects a tma.conf that does
-// not state "url:<something with a scheme>", so reaching this means args.gn
-// was edited by hand -- it says so rather than opening an empty window.
+// Percent-encoded fallback page, shown when the startup URL locked into this
+// build is not usable. The value is fixed in //tma/BUILD.gn, so reaching this
+// means it was edited to something invalid -- the page says so rather than
+// opening an empty window.
 constexpr char kBadStartupUrl[] =
     "data:text/html;charset=utf-8,"
     "%3C!doctype%20html%3E%3Cmeta%20charset%3Dutf-8%3E"
@@ -36,10 +36,9 @@ constexpr char kBadStartupUrl[] =
     "%3Cbody%20style%3D%22font%3A16px%20system-ui%2Csans-serif%3B"
     "margin%3A4rem%2Ccolor%3A%23444%22%3E"
     "%3Ch1%3E" TMA_APP_NAME "%3C%2Fh1%3E"
-    "%3Cp%3EThe%20startup%20URL%20baked%20into%20this%20build%20is%20not%20"
+    "%3Cp%3EThe%20startup%20URL%20locked%20into%20this%20build%20is%20not%20"
     "a%20usable%20URL.%3C%2Fp%3E"
-    "%3Cp%3ESet%20%22startup%20%3D%20url%3A...%22%20in%20tma.conf%20and%20"
-    "re-run%20.%2Fbuild.sh.%3C%2Fp%3E"
+    "%3Cp%3EUpdate%20%2F%2Ftma%2FBUILD.gn%20and%20rebuild.%3C%2Fp%3E"
     "%3C%2Fbody%3E";
 
 // Content shell registers a resource provider so that net/ can look up
@@ -82,10 +81,10 @@ int TmaBrowserMainParts::PreMainMessageLoopRun() {
 }
 
 void TmaBrowserMainParts::InitializeMessageLoopContext() {
-  // The window opens at min_width x min_height from tma.conf -- which is also
-  // the floor, so there is no size between what opens and what may be asked
-  // for -- and nothing can change it: the --window-size switch is deliberately
-  // gone.
+  // The window opens at the minimum size locked in //tma/BUILD.gn -- which is
+  // also the floor, so there is no size between what opens and what may be
+  // asked for -- and nothing can change it: the --window-size switch is
+  // deliberately gone.
   shell_ = content::Shell::CreateNewWindow(
       browser_context(), GetStartupURL(), /*site_instance=*/nullptr,
       gfx::Size(kDefaultWindowWidth, kDefaultWindowHeight));
@@ -119,20 +118,16 @@ void TmaBrowserMainParts::RaiseWindow() {
 }
 
 GURL TmaBrowserMainParts::GetStartupURL() const {
-  // startup from tma.conf, compiled in by //tma/BUILD.gn. TMA takes no
-  // command-line argument and no switch at all, so this is the only thing the
-  // window will ever open -- see tma.conf.
+  // Startup URL locked in //tma/BUILD.gn. TMA takes no command-line argument
+  // and no switch at all, so this is the only thing the window will ever open.
   //
-  // The format of that one key belongs to scripts/setup_chromium.sh, which
-  // rejects anything that is not "url:<url>" and then rejects a URL with no
-  // scheme, so nothing here interprets a string. The test stays because a
-  // hand-edited args.gn is the one way to get a bad value in, and it should
-  // open an explanation instead of an empty window.
+  // The value is compiled in as a constant; the validity check stays so a bad
+  // value opens an explanation instead of an empty window.
   const GURL startup(TMA_STARTUP_URL);
   if (startup.is_valid() && startup.has_scheme()) {
     return startup;
   }
-  LOG(WARNING) << "tma.conf startup is not a usable URL: " << TMA_STARTUP_URL;
+  LOG(WARNING) << "locked startup URL is not usable: " << TMA_STARTUP_URL;
   return GURL(kBadStartupUrl);
 }
 

@@ -24,17 +24,9 @@ import("//tma/tma_config.gni")
 assert(is_linux, "TMA only supports Linux.")
 assert(toolkit_views, "TMA requires the views toolkit (USE_AURA on Linux).")
 assert(ozone_platform_wayland, "TMA requires the Ozone Wayland platform.")
-assert(tma_app_name != "", "app_name in tmb.conf is empty.")
-assert(tma_version != "", "version in tmb.conf is empty.")
-assert(tma_startup_url != "", "startup in tmb.conf must be 'url:<url>'.")
-assert(tma_min_width > 0 && tma_min_height > 0,
-       "min_width / min_height in tmb.conf must be positive integers.")
+assert(tma_version != "", "APP_VERSION is empty.")
 assert(tma_chromium_version != "",
        "CHROMIUM_VERSION is empty; --version has nothing to report.")
-
-# The character check (letters, digits, '.', '_', '-') lives in
-# scripts/tma_conf.sh, where it can name the offending value; GN has no string
-# method syntax to express it, so only the empty case is asserted here.
 
 config("tma_warnings") {
   # TMA is embedder code, not Chromium code; keep -Werror off so that future
@@ -42,22 +34,20 @@ config("tma_warnings") {
   defines = []
 }
 
-# Application identity read from //tmb.conf, inlined as preprocessor defines
-# (see //tma/tma_config.gni for why it is build-time). The binary has no other
-# way to learn its own name, so these have to be constants.
+# Application identity locked at build time, inlined as preprocessor defines.
+# The binary name is "tmb"; app id, startup URL and window floor are fixed to
+# the values TMB shipped with (formerly in tmb.conf). The version comes from
+# APP_VERSION through tma_config.gni.
 config("tma_identity") {
   defines = [
-    "TMA_APP_NAME=\"$tma_app_name\"",
-    "TMA_APP_ID=\"$tma_app_id\"",
+    "TMA_APP_NAME=\"tmb\"",
+    "TMA_APP_ID=\"tmb\"",
     "TMA_VERSION=\"$tma_version\"",
-    "TMA_STARTUP_URL=\"$tma_startup_url\"",
-    "TMA_MIN_WIDTH=$tma_min_width",
-    "TMA_MIN_HEIGHT=$tma_min_height",
+    "TMA_STARTUP_URL=\"https://example.com\"",
+    "TMA_MIN_WIDTH=320",
+    "TMA_MIN_HEIGHT=200",
     "TMA_CHROMIUM_VERSION=\"$tma_chromium_version\"",
   ]
-  if (tma_app_id == "TMS") {
-    defines += [ "TMA_ENABLE_KMS_PREVIEW" ]
-  }
 }
 
 source_set("tma_shell") {
@@ -88,19 +78,6 @@ source_set("tma_shell") {
     "browser/tma_widget_delegate.cc",
     "browser/tma_widget_delegate.h",
   ]
-  if (tma_app_id == "TMS") {
-    sources += [
-      "browser/tma_frame_sink_capture.cc",
-      "browser/tma_frame_sink_capture.h",
-      "browser/tma_kms_overlay_bridge.cc",
-      "browser/tma_kms_overlay_bridge.h",
-      "browser/tma_kms_preview.cc",
-      "browser/tma_kms_preview.h",
-      "browser/tma_preview_timing.h",
-      "browser/tma_title_parser.h",
-      "browser/tma_overlay_geometry.h",
-    ]
-  }
 
   configs += [
     ":tma_identity",
@@ -135,18 +112,6 @@ source_set("tma_shell") {
     "//url",
   ]
 
-  if (tma_app_id == "TMS") {
-    # BrowserGpuChannelHostFactory is Chromium-internal. setup_chromium.sh
-    # grants this single TMA target visibility for the native DMA-BUF bridge.
-    deps += [
-      "//components/viz/host",
-      "//content/browser",
-      "//media",
-      "//media/capture/mojom:video_capture_buffer",
-      "//media/capture/mojom:video_capture_types",
-      "//services/viz/privileged/mojom/compositing",
-    ]
-  }
 
   if (use_dbus) {
     # tma_dark_mode.cc reads org.freedesktop.appearance over D-Bus so that
@@ -166,7 +131,7 @@ executable("tma") {
 
   # Only the file on disk follows app_name; the GN target is left as "tma" so
   # that `autoninja -C <out> tma` and build_tma.sh do not have to know it.
-  output_name = tma_app_name
+  output_name = "tmb"
 
   sources = [ "app/tma_main.cc" ]
 

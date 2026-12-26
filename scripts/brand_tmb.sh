@@ -62,9 +62,9 @@ tma_plan_singleton "action-${BASHPID}-brand_tmb" 'TMA TOOL brand_tmb'
 CHROMIUM_SRC="${1:-${TMB_SRC:-$HOME/chromium-tmb/src}}"
 [[ -e "$CHROMIUM_SRC/.gn" ]] || die "no TMB source tree at $CHROMIUM_SRC"
 
-# The identity every patch below writes. Kept here rather than in tmb.conf on
-# purpose: tmb.conf drives //tma, which is a different program with its own
-# name, and a TMA rename must not reach into a browser build.
+# The identity every patch below writes. Kept here rather than in //tma/BUILD.gn
+# on purpose: //tma is a different program with its own locked name, and a TMA
+# rename must not reach into a browser build.
 TMB_FULL="Time Mini Browser"
 TMB_SHORT="TMB"
 TMB_COMPANY="Time And Time Studio"

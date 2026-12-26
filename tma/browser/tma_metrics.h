@@ -34,11 +34,10 @@ inline constexpr int kResizeAreaCornerSize = 16;
 // the top-right corner stay available to kResizeHitThickness.
 inline constexpr int kCaptionButtonWidth = 34;
 
-// Opening size, taken from min_width / min_height in tma.conf and baked in by
-// //tma/BUILD.gn. The same pair is the floor for the client area -- see
-// TmaView::GetMinimumSize() -- so the window starts at the size it is allowed
-// to shrink to. Nothing opens larger than the shape tma.conf asked for, and
-// nothing can be asked to open smaller than it does.
+// Opening size, locked in //tma/BUILD.gn. The same pair is the floor for the
+// client area -- see TmaView::GetMinimumSize() -- so the window starts at the
+// size it is allowed to shrink to. Nothing opens larger than this locked
+// shape, and nothing can be asked to open smaller than it does.
 inline constexpr int kDefaultWindowWidth = TMA_MIN_WIDTH;
 inline constexpr int kDefaultWindowHeight = TMA_MIN_HEIGHT;
 

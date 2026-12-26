@@ -50,7 +50,7 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 
 ## การตั้งค่า
 
-`tmb.conf` กำหนด identity และค่าเริ่มต้นของเบราว์เซอร์ ตัว launcher รองรับ `TMB_SRC`, `TMB_OUT` และ `TMOS_APP_WORK_ROOT` ระหว่าง build ในเครื่อง
+ไม่มีการใช้ `tmb.conf` แล้ว — เวอร์ชันอ่านจาก `APP_VERSION` (ล็อกไว้ที่ `1.0.0`) ชื่อ binary ล็อกเป็น `tmb` และค่า identity (app id `tmb`, startup URL, ขนาดหน้าต่างขั้นต่ำ `320x200`) ล็อกไว้ใน `//tma/BUILD.gn` ตัว launcher รองรับ `TMB_SRC`, `TMB_OUT` และ `TMOS_APP_WORK_ROOT` ระหว่าง build ในเครื่อง
 
 | ตัวแปร | ค่าเริ่มต้น | คำอธิบาย |
 |---|---|---|

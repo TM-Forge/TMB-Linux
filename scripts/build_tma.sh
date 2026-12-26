@@ -24,7 +24,6 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-source "$SCRIPT_DIR/tma_conf.sh"
 source "$SCRIPT_DIR/tma_ui.sh"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 tma_ui_bootstrap 'TMA TOOL build_tma' "$REPO_ROOT" "$REPO_ROOT/App/TMB/build_tma.log" "$0" "$@"
@@ -49,27 +48,14 @@ TMA_OUT="${2:-${TMA_OUT:-$CHROMIUM_SRC/out/Default}}"
 [[ -f "$CHROMIUM_SRC/tma/BUILD.gn" ]] || die "TMA not grafted onto the checkout; run scripts/setup_chromium.sh first"
 [[ -d "$TMA_OUT" ]] || die "no build directory at $TMA_OUT; run scripts/setup_chromium.sh first"
 
-# tmb.conf is baked into args.gn by setup_chromium.sh, so an edit to the file
-# only takes effect on the next setup. Catching the difference here is cheaper
-# than compiling a binary that opens the wrong URL and finding out at runtime.
-conf_app="$(tma_conf_name)"
-conf_startup="$(tma_conf_get startup)" || conf_startup=""
-built_app="$(sed -nE 's/^tma_app_name = "(.*)"$/\1/p' "$TMA_OUT/args.gn" 2>/dev/null | tail -n1)"
-if [[ -n "$built_app" && "$built_app" != "$conf_app" ]]; then
-  die "tmb.conf app_name is '$conf_app' but this build was configured with '$built_app'; run scripts/setup_chromium.sh first"
-fi
-if grep -q '^tma_startup_url = ' "$TMA_OUT/args.gn" 2>/dev/null; then
-  built_url="$(sed -nE 's/^tma_startup_url = "(.*)"$/\1/p' "$TMA_OUT/args.gn" | tail -n1)"
-  built_startup="url:$built_url"
-  if [[ "$built_startup" != "$conf_startup" ]]; then
-    die "tmb.conf startup is '$conf_startup' but this build was configured with '$built_startup'; run scripts/setup_chromium.sh first"
-  fi
-fi
+# The binary name is locked to "tmb"; the version comes from APP_VERSION and
+# is baked into args.gn by setup_chromium.sh.
+app="tmb"
 
-# ninja only ever adds outputs, so a <app_name>_resources directory left by an
-# older build would sit there forever. There is no packaged page any more, so
-# drop any copy rather than ship one nobody can open.
-stale="$TMA_OUT/${conf_app}_resources"
+# ninja only ever adds outputs, so a tmb_resources directory left by an older
+# build would sit there forever. There is no packaged page any more, so drop
+# any copy rather than ship one nobody can open.
+stale="$TMA_OUT/${app}_resources"
 if [[ -d "$stale" ]]; then
   log "Removing $stale (TMA has no packaged page any more)"
   rm -rf "$stale"
@@ -93,5 +79,5 @@ NINJA="$CHROMIUM_SRC/third_party/ninja/ninja"
 log "ninja -C $TMA_OUT -j $jobs tma"
 tma_tool "$NINJA" -C "$TMA_OUT" -j "$jobs" tma
 
-field "built" "$TMA_OUT/$conf_app"
-tma_artifact "$TMA_OUT/$conf_app"
+field "built" "$TMA_OUT/$app"
+tma_artifact "$TMA_OUT/$app"

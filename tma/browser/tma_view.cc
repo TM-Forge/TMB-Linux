@@ -101,9 +101,9 @@ bool TmaView::AcceleratorPressed(const ui::Accelerator& accelerator) {
 }
 
 gfx::Size TmaView::GetMinimumSize() const {
-  // min_width / min_height from tma.conf, baked in by //tma/BUILD.gn. This is
-  // the client (web content) area: TmaFrameView::GetMinimumSize() adds the
-  // strip TMA draws along the top on top of it before the window sees it.
+  // Window floor locked in //tma/BUILD.gn (320 x 200). This is the client
+  // (web content) area: TmaFrameView::GetMinimumSize() adds the strip TMA
+  // draws along the top on top of it before the window sees it.
   return gfx::Size(TMA_MIN_WIDTH, TMA_MIN_HEIGHT);
 }
 

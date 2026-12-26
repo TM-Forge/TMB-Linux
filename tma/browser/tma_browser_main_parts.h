@@ -39,9 +39,10 @@ class TmaBrowserMainParts : public content::ShellBrowserMainParts {
   CreateShellPlatformDelegate() override;
 
  private:
-  // startup from tma.conf, compiled in. There is no command-line argument and
-  // no switch that can change it; a value that is not a usable URL opens an
-  // inline data: URL saying so instead. See tma.conf.
+  // Startup URL locked in //tma/BUILD.gn, compiled in. There is no
+  // command-line argument and no switch that can change it; a value that is
+  // not a usable URL opens an inline data: URL saying so instead. See
+  // //tma/BUILD.gn.
   GURL GetStartupURL() const;
 
   // Runs on the UI thread when a second launch sends "raise" over the

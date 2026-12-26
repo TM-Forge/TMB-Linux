@@ -31,7 +31,7 @@ bool LaunchedByChromium(Args args) {
 
 // --version is the shell's own
 // identity: the id a compositor matches the window by, and the release number
-// from tmb.conf, and nothing else. --version-browser is the Chromium
+// from APP_VERSION, and nothing else. --version-browser is the Chromium
 // underneath, bare, for anything that means to compare rather than read.
 // TMS additionally reports its native media wire versions before any browser
 // startup so pack/update can reject an incompatible shell without a window.

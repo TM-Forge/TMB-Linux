@@ -35,7 +35,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-source "$SCRIPT_DIR/scripts/tma_conf.sh"
 source "$SCRIPT_DIR/scripts/tma_ui.sh"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 TMOS_CLI_SUDO_POLICY=none
@@ -93,7 +92,7 @@ report() {
   local out pkg app exe
   out="$(out_dir)"
   pkg="$(stage_dir)"
-  app="$(tma_conf_name)"
+  app="tmb"
   exe="$out/$app"
 
   printf '\n'

@@ -31,7 +31,6 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-source "$SCRIPT_DIR/tma_conf.sh"
 source "$SCRIPT_DIR/tma_ui.sh"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 tma_ui_bootstrap 'TMA TOOL package_tma' "$REPO_ROOT" "$REPO_ROOT/App/TMB/package_tma.log" "$0" "$@"
@@ -41,10 +40,8 @@ tma_plan_singleton "action-${BASHPID}-package_tma" 'TMA TOOL package_tma'
 CHROMIUM_SRC="${CHROMIUM_SRC:-$HOME/chromium/src}"
 TMA_OUT="${TMA_OUT:-$CHROMIUM_SRC/out/Default}"
 
-# The build produced these names from tmb.conf; see //tma/BUILD.gn. Reading the
-# file again here rather than hardcoding "tma" is what keeps a rename from
-# leaving a package full of files under the old name.
-APP="$(tma_conf_name)"
+# The binary name is locked to "tmb"; see //tma/BUILD.gn.
+APP="tmb"
 
 DIST="${1:-${TMOS_APP_WORK_ROOT:-$PROJECT_ROOT/../../work/apps}/TMA/stage}"
 
