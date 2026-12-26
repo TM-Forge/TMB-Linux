@@ -86,7 +86,7 @@ if 'SetTmbShieldsDatabase(' not in text:
 """
     text = insert_before(text, '  NetLog* net_log() const { return net_log_; }\n',
                          block, rel)
-if 'tmb_filter_data_;' not in text:
+if 'std::shared_ptr<const tmb::FilterData> tmb_filter_data_;' not in text:
     text = insert_before(text, '  THREAD_CHECKER(thread_checker_);\n',
                          '  std::shared_ptr<const tmb::FilterData> tmb_filter_data_;\n',
                          rel)
