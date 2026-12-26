@@ -3,9 +3,10 @@
 
 # Application version for TMB.
 #
-# There is no tmb.conf. The binary name is locked to "tmb"; app id, startup
-# URL and window floor are locked in //tma/BUILD.gn. Only the shell version
-# (read from APP_VERSION) and the embedded Chromium version remain GN args.
+# There is no tmb.conf. The binary name is locked to "tmb"; app id and window
+# floor are locked in //tma/BUILD.gn. TMB has no locked startup URL (it opens a
+# new tab or the URL passed at launch). Only the shell version (read from
+# APP_VERSION) and the embedded Chromium version remain GN args.
 #
 # See //tma/BUILD.gn for where each one lands.
 

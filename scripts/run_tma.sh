@@ -7,9 +7,9 @@
 # Usage:
 #   scripts/run_tma.sh
 #
-# TMA takes no arguments at all. Its name, its Wayland app_id, startup URL and
-# window floor are locked in //tma/BUILD.gn at build time, which is what makes
-# two runs of the same binary do the same thing.
+# TMA takes no arguments at all. Its name, its Wayland app_id and window floor
+# are locked in //tma/BUILD.gn at build time, which is what makes two runs of
+# the same binary do the same thing. There is no locked startup URL.
 #
 # Environment:
 #   CHROMIUM_SRC  Chromium src/ directory. Default: $HOME/chromium/src

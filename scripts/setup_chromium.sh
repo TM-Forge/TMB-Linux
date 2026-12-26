@@ -44,8 +44,8 @@ TMA_OUT="${TMA_OUT:-$CHROMIUM_SRC/out/Default}"
 
 # --- application version from APP_VERSION -----------------------------------
 # APP_VERSION is the single source of the shell version; the binary name is
-# locked to "tmb"; app id, startup URL and window floor are locked in
-# //tma/BUILD.gn. There is no tmb.conf.
+# locked to "tmb"; app id and window floor are locked in //tma/BUILD.gn. TMB
+# has no locked startup URL and there is no tmb.conf.
 source "$SCRIPT_DIR/tma_ui.sh"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 tma_ui_bootstrap 'TMA TOOL setup_chromium' "$REPO_ROOT" "$REPO_ROOT/App/TMB/setup_chromium.log" "$0" "$@"

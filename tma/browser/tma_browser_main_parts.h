@@ -39,10 +39,9 @@ class TmaBrowserMainParts : public content::ShellBrowserMainParts {
   CreateShellPlatformDelegate() override;
 
  private:
-  // Startup URL locked in //tma/BUILD.gn, compiled in. There is no
-  // command-line argument and no switch that can change it; a value that is
-  // not a usable URL opens an inline data: URL saying so instead. See
-  // //tma/BUILD.gn.
+  // TMB has no compiled-in startup URL; the browser opens a new tab by
+  // default or the URL passed at launch. This legacy target returns
+  // about:blank when built outside TMB's normal browser target.
   GURL GetStartupURL() const;
 
   // Runs on the UI thread when a second launch sends "raise" over the

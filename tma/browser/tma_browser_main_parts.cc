@@ -25,22 +25,6 @@ namespace tma {
 
 namespace {
 
-// Percent-encoded fallback page, shown when the startup URL locked into this
-// build is not usable. The value is fixed in //tma/BUILD.gn, so reaching this
-// means it was edited to something invalid -- the page says so rather than
-// opening an empty window.
-constexpr char kBadStartupUrl[] =
-    "data:text/html;charset=utf-8,"
-    "%3C!doctype%20html%3E%3Cmeta%20charset%3Dutf-8%3E"
-    "%3Ctitle%3E" TMA_APP_NAME "%3C%2Ftitle%3E"
-    "%3Cbody%20style%3D%22font%3A16px%20system-ui%2Csans-serif%3B"
-    "margin%3A4rem%2Ccolor%3A%23444%22%3E"
-    "%3Ch1%3E" TMA_APP_NAME "%3C%2Fh1%3E"
-    "%3Cp%3EThe%20startup%20URL%20locked%20into%20this%20build%20is%20not%20"
-    "a%20usable%20URL.%3C%2Fp%3E"
-    "%3Cp%3EUpdate%20%2F%2Ftma%2FBUILD.gn%20and%20rebuild.%3C%2Fp%3E"
-    "%3C%2Fbody%3E";
-
 // Content shell registers a resource provider so that net/ can look up
 // IDR_DIR_HEADER_HTML (used to render directory listings). TMA re-registers
 // the equivalent provider because it deliberately skips the DevTools HTTP
@@ -118,17 +102,10 @@ void TmaBrowserMainParts::RaiseWindow() {
 }
 
 GURL TmaBrowserMainParts::GetStartupURL() const {
-  // Startup URL locked in //tma/BUILD.gn. TMA takes no command-line argument
-  // and no switch at all, so this is the only thing the window will ever open.
-  //
-  // The value is compiled in as a constant; the validity check stays so a bad
-  // value opens an explanation instead of an empty window.
-  const GURL startup(TMA_STARTUP_URL);
-  if (startup.is_valid() && startup.has_scheme()) {
-    return startup;
-  }
-  LOG(WARNING) << "locked startup URL is not usable: " << TMA_STARTUP_URL;
-  return GURL(kBadStartupUrl);
+  // TMB has no locked startup URL. The real TMB browser (//chrome) opens a new
+  // tab by default or the URL handed to it by the launcher; this legacy
+  // content-shell target is not built by TMB, and opens about:blank if built.
+  return GURL("about:blank");
 }
 
 std::unique_ptr<content::ShellPlatformDelegate>

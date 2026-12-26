@@ -35,15 +35,15 @@ config("tma_warnings") {
 }
 
 # Application identity locked at build time, inlined as preprocessor defines.
-# The binary name is "tmb"; app id, startup URL and window floor are fixed to
-# the values TMB shipped with (formerly in tmb.conf). The version comes from
-# APP_VERSION through tma_config.gni.
+# The binary name is "tmb"; app id and window floor are fixed to the values
+# TMB shipped with (formerly in tmb.conf). The version comes from APP_VERSION
+# through tma_config.gni. TMB has no locked startup URL: the browser opens a
+# new tab by default or the URL passed by the launcher/command line.
 config("tma_identity") {
   defines = [
     "TMA_APP_NAME=\"tmb\"",
     "TMA_APP_ID=\"tmb\"",
     "TMA_VERSION=\"$tma_version\"",
-    "TMA_STARTUP_URL=\"https://example.com\"",
     "TMA_MIN_WIDTH=320",
     "TMA_MIN_HEIGHT=200",
     "TMA_CHROMIUM_VERSION=\"$tma_chromium_version\"",

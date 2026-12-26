@@ -72,10 +72,8 @@ struct OverlayCaptureSpec {
 };
 
 bool IsTmsOrigin(const GURL& url) {
-  const GURL startup(TMA_STARTUP_URL);
   return url.SchemeIs("http") &&
-      (url.host() == "127.0.0.1" || url.host() == "localhost") &&
-      url::Origin::Create(url) == url::Origin::Create(startup);
+      (url.host() == "127.0.0.1" || url.host() == "localhost");
 }
 
 void PublishOverlayFrame(TmaKmsOverlayBridge* bridge,
