@@ -52,8 +52,7 @@ inline const CosmeticRule kCosmeticRules[] = {
 CPP
 awk -f "$root/scripts/compile_cosmetic_tmb.awk" \
     "$root/assets/tmb/blocklists/easylist.txt" \
-    "$root/assets/tmb/blocklists/easyprivacy.txt" \
-    "$root/assets/tmb/shields_local_filters.txt" | LC_ALL=C sort -u |
+    "$root/assets/tmb/blocklists/easyprivacy.txt" | LC_ALL=C sort -u |
   awk -F '\t' '
     function quote(s, out, i, c) {
       out = "std::string_view(\""
@@ -67,9 +66,7 @@ awk -f "$root/scripts/compile_cosmetic_tmb.awk" \
     }
     NF==3 {printf "  {%s, %s, %s},\n", quote($1),quote($2),$3}
   ' >> "$work/content_header"
-printf '};\ninline constexpr std::string_view kYoutubeScript = R"TMB_YT(\n' >> "$work/content_header"
-cat "$root/assets/tmb/youtube_shields.js" >> "$work/content_header"
-printf '\n)TMB_YT";\n' >> "$work/content_header"
+printf '};\n' >> "$work/content_header"
 cat "$root/scripts/tmb_cosmetic_runtime.h" >> "$work/content_header"
 copy_changed "$work/content_header" "$src/chrome/renderer/tmb_content_filter.h"
 
@@ -182,15 +179,8 @@ void ChromeRenderFrameObserver::DidCreateDocumentElement() {
 }
 
 void ChromeRenderFrameObserver::RunTmbDocumentStart() {
-  if (!tmb_ads_enabled_) return;
-  const GURL url = render_frame()->GetWebFrame()->GetDocument().Url();
-  if (!url.SchemeIsHTTPOrHTTPS()) return;
-  if (tmb::content_filter::HostInDomain(url.host(), "youtube.com") ||
-      tmb::content_filter::HostInDomain(url.host(), "youtube-nocookie.com") ||
-      tmb::content_filter::HostInDomain(url.host(), "youtubekids.com")) {
-    render_frame()->ExecuteJavaScript(
-        base::UTF8ToUTF16(tmb::content_filter::kYoutubeScript));
-  }
+  // TMB does not inject YouTube-specific scripts; only the local database
+  // rules (EasyList/EasyPrivacy) apply to YouTube like any other site.
 }
 
 CPP

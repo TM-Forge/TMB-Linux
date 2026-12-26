@@ -129,15 +129,17 @@ async function runBrowser(enabled, protocol = 'https') {
   }
   assert.ok(enabled.report.loaded.includes('allowed'), 'ordinary same-host path remains available');
   assert.equal(enabled.report.generic, 'none', 'generic ad hidden');
-  assert.equal(enabled.report.specific, 'none', 'site-specific ad hidden');
+  assert.notEqual(enabled.report.specific, 'none', 'site-specific ad left to base database rules');
   assert.notEqual(enabled.report.content, 'none', 'ordinary content visible');
-  assert.ok(!('adPlacements' in enabled.report.player), 'YouTube ad metadata removed');
+  assert.ok('adPlacements' in enabled.report.player,
+    'YouTube ad metadata is preserved (no custom YouTube adapter)');
   assert.equal(enabled.report.player.videoDetails.videoId, 'fixture', 'video metadata preserved');
   assert.notEqual(disabled.report.generic, 'none', 'generic ad restored with Shields off');
   assert.notEqual(disabled.report.specific, 'none', 'site ad restored with Shields off');
-  assert.ok('adPlacements' in disabled.report.player, 'ad metadata restored with Shields off');
+  assert.ok('adPlacements' in disabled.report.player, 'ad metadata preserved with Shields off');
   for (const kind of ['api', 'xhr']) {
-    assert.ok(!('adPlacements' in enabled.report[kind]), kind + ' ad descriptors removed');
+    assert.ok('adPlacements' in enabled.report[kind],
+      kind + ' ad descriptors preserved (no custom YouTube adapter)');
     assert.equal(enabled.report[kind].videoDetails.videoId, 'fixture-api', kind + ' content preserved');
     assert.ok('adPlacements' in disabled.report[kind], kind + ' descriptors preserved with Shields off');
   }
