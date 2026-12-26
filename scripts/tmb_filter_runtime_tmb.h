@@ -79,10 +79,163 @@ inline bool PathMatches(std::string_view value, std::string_view pattern,
   return pattern_pos == pattern.size() &&
          (!end_anchored || value_pos == value.size());
 }
-inline bool RuleMatches(const Rule& rule, const GURL& url,
-                        std::string_view request_path,
-                        std::string_view initiator, bool third_party,
-                        RequestType type) {
+inline char TmbLowerAscii(char c) {
+  const unsigned char value = static_cast<unsigned char>(c);
+  return static_cast<char>(std::tolower(value));
+}
+
+inline bool TmbPatternMatchesFrom(std::string_view value, std::string_view pattern,
+                                   size_t start, bool end_anchored,
+                                   bool match_case) {
+  size_t vi = start;
+  size_t pi = 0;
+  size_t star_pi = std::string_view::npos;
+  size_t star_vi = 0;
+  while (true) {
+    if (pi == pattern.size()) {
+      if (!end_anchored || vi == value.size()) return true;
+      if (star_pi != std::string_view::npos) {
+        pi = star_pi + 1;
+        vi = ++star_vi;
+        continue;
+      }
+      return false;
+    }
+    const char pc = pattern[pi];
+    if (pc == '*') {
+      star_pi = pi++;
+      star_vi = vi;
+      continue;
+    }
+    if (vi >= value.size()) {
+      while (pi < pattern.size() &&
+             (pattern[pi] == '*' || pattern[pi] == '^')) {
+        ++pi;
+      }
+      return pi == pattern.size();
+    }
+    if (pc == '^') {
+      if (IsSeparator(value[vi])) {
+        ++pi;
+        ++vi;
+        continue;
+      }
+    } else if (SameChar(pc, value[vi], match_case)) {
+      ++pi;
+      ++vi;
+      continue;
+    }
+    if (star_pi != std::string_view::npos) {
+      pi = star_pi + 1;
+      vi = ++star_vi;
+      continue;
+    }
+    return false;
+  }
+}
+
+inline bool TmbPatternMatches(std::string_view value, std::string_view pattern,
+                              bool match_case) {
+  if (pattern.empty()) return true;
+  if (pattern.front() == '|') {
+    pattern.remove_prefix(1);
+    if (pattern.empty()) return true;
+    const bool end_anchored = pattern.back() == '|';
+    if (end_anchored) pattern.remove_suffix(1);
+    return TmbPatternMatchesFrom(value, pattern, 0, end_anchored, match_case);
+  }
+  const bool end_anchored = !pattern.empty() && pattern.back() == '|';
+  std::string_view pat = pattern;
+  if (end_anchored) pat.remove_suffix(1);
+  for (size_t start = 0; start <= value.size(); ++start) {
+    if (TmbPatternMatchesFrom(value, pat, start, end_anchored, match_case))
+      return true;
+  }
+  return false;
+}
+
+inline bool TmbRegexPatternMatches(std::string_view value,
+                                   std::string_view regex,
+                                   bool match_case) {
+  // EasyList's current regex rules use /(https?:\/\/)<literal>\.{N,}/.
+  std::string_view body = regex;
+  if (body.size() > 1 && body.front() == '/' && body.back() == '/') {
+    body.remove_prefix(1);
+    body.remove_suffix(1);
+  }
+  constexpr std::string_view kSchemeGroup = "(https?:\\/\\/)";
+  const bool has_scheme_group = body.starts_with(kSchemeGroup);
+  std::string_view rest =
+      has_scheme_group ? body.substr(kSchemeGroup.size()) : body;
+  const size_t quantifier = rest.rfind(".{");
+  if (quantifier == std::string_view::npos || rest.back() != '}')
+    return false;
+  std::string_view minimum_text =
+      rest.substr(quantifier + 2, rest.size() - quantifier - 3);
+  if (minimum_text.empty()) return false;
+  size_t minimum = 0;
+  bool seen_comma = false;
+  for (char c : minimum_text) {
+    if (c == ',' && !seen_comma) {
+      seen_comma = true;
+      continue;
+    }
+    if (!std::isdigit(static_cast<unsigned char>(c))) return false;
+    if (!seen_comma) {
+      minimum = minimum * 10 + static_cast<size_t>(c - '0');
+      if (minimum > 4096) return false;
+    }
+  }
+  if (minimum == 0) return false;
+  std::string literal;
+  const std::string_view literal_part = rest.substr(0, quantifier);
+  for (size_t i = 0; i < literal_part.size(); ++i) {
+    if (literal_part[i] == '\\' && i + 1 < literal_part.size()) {
+      literal.push_back(literal_part[++i]);
+    } else {
+      literal.push_back(literal_part[i]);
+    }
+  }
+  if (!has_scheme_group) {
+    const std::string text(value);
+    std::string needle = literal;
+    if (!match_case) {
+      for (char& c : needle) c = TmbLowerAscii(c);
+    }
+    size_t pos = 0;
+    std::string haystack = text;
+    if (!match_case) {
+      for (char& c : haystack) c = TmbLowerAscii(c);
+    }
+    while ((pos = haystack.find(needle, pos)) != std::string::npos) {
+      if (haystack.size() - pos - needle.size() >= minimum) return true;
+      ++pos;
+    }
+    return false;
+  }
+  const std::string_view prefixes[] = {"http://", "https://"};
+  for (std::string_view prefix : prefixes) {
+    std::string candidate;
+    candidate.reserve(prefix.size() + literal.size());
+    candidate.append(prefix);
+    candidate.append(literal);
+    std::string haystack(value);
+    std::string needle = candidate;
+    if (!match_case) {
+      for (char& c : haystack) c = TmbLowerAscii(c);
+      for (char& c : needle) c = TmbLowerAscii(c);
+    }
+    size_t search = 0;
+    while ((search = haystack.find(needle, search)) != std::string::npos) {
+      if (haystack.size() - search >= needle.size() + minimum) return true;
+      ++search;
+    }
+  }
+  return false;
+}
+
+inline bool RuleBaseMatches(const Rule& rule, std::string_view initiator,
+                            bool third_party, RequestType type) {
   if ((rule.flags & kThirdPartyOnly) && !third_party) return false;
   if ((rule.flags & kFirstPartyOnly) && third_party) return false;
   if (!DomainScopeMatches(initiator, rule.domains)) return false;
@@ -91,60 +244,82 @@ inline bool RuleMatches(const Rule& rule, const GURL& url,
   } else if (!(rule.type_mask & (1u << static_cast<uint8_t>(type)))) {
     return false;
   }
+  return true;
+}
+
+inline bool RuleMatches(const Rule& rule, const GURL& url,
+                        std::string_view request_path,
+                        std::string_view initiator, bool third_party,
+                        RequestType type) {
+  if (!RuleBaseMatches(rule, initiator, third_party, type)) return false;
   std::string_view request_host = url.host();
   if ((rule.flags & kRequireSubdomain) && request_host == rule.host)
     return false;
   return PathMatches(request_path, rule.path_pattern, rule.flags & kMatchCase);
 }
-inline bool GroupBlocks(std::string_view host, const GURL& url,
-                        std::string_view initiator, bool third_party,
-                        RequestType type, std::span<const Rule> block_rules,
-                        std::span<const Rule> exception_rules) {
-  const std::string request_path = url.PathForRequest();
-  bool ordinary = false;
-  bool important = false;
-  std::string_view candidate_host = host;
-  while (!candidate_host.empty()) {
-    for (auto rule = std::lower_bound(
-             block_rules.begin(), block_rules.end(), candidate_host,
-             [](const Rule& candidate, std::string_view key) {
-               return candidate.host < key;
-             });
-         rule != block_rules.end() && rule->host == candidate_host; ++rule) {
-      if (!RuleMatches(*rule, url, request_path, initiator, third_party, type))
-        continue;
-      if (rule->flags & kImportant) important = true;
-      else ordinary = true;
-    }
-    size_t dot = candidate_host.find('.');
-    if (dot == std::string_view::npos) break;
-    candidate_host.remove_prefix(dot + 1);
-  }
-  if (important) return true;
-  bool exception = false;
-  candidate_host = host;
-  while (!candidate_host.empty()) {
-    for (auto rule = std::lower_bound(
-             exception_rules.begin(), exception_rules.end(), candidate_host,
-             [](const Rule& candidate, std::string_view key) {
-               return candidate.host < key;
-             });
-         rule != exception_rules.end() && rule->host == candidate_host; ++rule) {
-      if (RuleMatches(*rule, url, request_path, initiator, third_party, type))
-        exception = true;
-    }
-    size_t dot = candidate_host.find('.');
-    if (dot == std::string_view::npos) break;
-    candidate_host.remove_prefix(dot + 1);
-  }
-  return ordinary && !exception;
+
+inline bool RuleMatchesGeneric(const Rule& rule, const GURL& url,
+                               std::string_view initiator, bool third_party,
+                               RequestType type) {
+  if (rule.path_pattern.empty()) return false;
+  if (!RuleBaseMatches(rule, initiator, third_party, type)) return false;
+  const std::string& spec = url.spec();
+  if (rule.flags & kRegexPattern)
+    return TmbRegexPatternMatches(spec, rule.path_pattern,
+                                  rule.flags & kMatchCase);
+  return TmbPatternMatches(spec, rule.path_pattern, rule.flags & kMatchCase);
 }
 
-// ---------------------------------------------------------------------------
-// Runtime Shields database support. The build-time tables above remain the
-// fallback; a downloaded EasyList/EasyPrivacy pair stored by TMB Settings is
-// parsed into these owned rules and takes precedence while both lists exist.
-// ---------------------------------------------------------------------------
+struct TmbMatchSummary {
+  bool matched = false;
+  bool important = false;
+};
+
+inline TmbMatchSummary CollectRuleMatches(
+    std::span<const Rule> rules, const GURL& url, std::string_view initiator,
+    bool third_party, RequestType type) {
+  TmbMatchSummary summary;
+  // Generic patterns have an empty host and sort before host-anchored rules.
+  for (const Rule& rule : rules) {
+    if (!rule.host.empty()) break;
+    if (RuleMatchesGeneric(rule, url, initiator, third_party, type)) {
+      summary.matched = true;
+      if (rule.flags & kImportant) summary.important = true;
+    }
+  }
+  std::string_view candidate_host = url.host();
+  const std::string request_path = url.PathForRequest();
+  while (!candidate_host.empty()) {
+    for (auto rule = std::lower_bound(
+             rules.begin(), rules.end(), candidate_host,
+             [](const Rule& candidate, std::string_view key) {
+               return candidate.host < key;
+             });
+         rule != rules.end() && rule->host == candidate_host; ++rule) {
+      if (RuleMatches(*rule, url, request_path, initiator, third_party, type)) {
+        summary.matched = true;
+        if (rule->flags & kImportant) summary.important = true;
+      }
+    }
+    size_t dot = candidate_host.find('.');
+    if (dot == std::string_view::npos) break;
+    candidate_host.remove_prefix(dot + 1);
+  }
+  return summary;
+}
+
+inline bool GroupBlocks(const GURL& url, std::string_view initiator,
+                        bool third_party, RequestType type,
+                        std::span<const Rule> block_rules,
+                        std::span<const Rule> exception_rules) {
+  TmbMatchSummary blocks =
+      CollectRuleMatches(block_rules, url, initiator, third_party, type);
+  if (!blocks.matched) return false;
+  if (blocks.important) return true;
+  TmbMatchSummary exceptions =
+      CollectRuleMatches(exception_rules, url, initiator, third_party, type);
+  return !exceptions.matched;
+}
 
 struct TmbRuntimeCosmeticRule {
   std::string_view scope;
@@ -160,11 +335,6 @@ struct FilterData {
   std::vector<Rule> tracking_exception_rules;
   std::vector<TmbRuntimeCosmeticRule> cosmetic_rules;
 };
-
-inline char TmbLowerAscii(char c) {
-  const unsigned char value = static_cast<unsigned char>(c);
-  return static_cast<char>(std::tolower(value));
-}
 
 inline std::string TmbLowerString(std::string_view text) {
   std::string out(text);
@@ -252,7 +422,13 @@ inline void TmbParseNetworkRules(FilterData* data, std::string_view text,
       is_exception = true;
       line.remove_prefix(2);
     }
-    if (!line.starts_with("||")) {
+    const bool domain_mode = line.starts_with("||");
+    if (!domain_mode &&
+        (line.starts_with("#") || line.find("##") != std::string_view::npos ||
+         line.find("#@#") != std::string_view::npos ||
+         line.find("#?#") != std::string_view::npos ||
+         line.find("#$#") != std::string_view::npos ||
+         line.find("#%#") != std::string_view::npos)) {
       if (newline == text.size()) break;
       continue;
     }
@@ -263,28 +439,42 @@ inline void TmbParseNetworkRules(FilterData* data, std::string_view text,
       options = std::string(line.substr(dollar + 1));
       pattern = line.substr(0, dollar);
     }
-    std::string_view raw = pattern.substr(2);
     bool require_subdomain = false;
-    if (raw.starts_with("*.")) {
-      require_subdomain = true;
-      raw.remove_prefix(2);
-    }
-    size_t split = 0;
-    while (split < raw.size()) {
-      const unsigned char c = static_cast<unsigned char>(raw[split]);
-      if (!(std::isalnum(c) || raw[split] == '.' || raw[split] == '-')) break;
-      ++split;
-    }
-    std::string host = TmbLowerString(raw.substr(0, split));
-    std::string tail(raw.substr(split));
-    if (!tail.empty() && tail[0] == ':') {
-      if (newline == text.size()) break;
-      continue;
-    }
-    if (!tail.empty() && tail[0] == '?') tail.insert(tail.begin(), '/');
-    if (!TmbValidHost(host)) {
-      if (newline == text.size()) break;
-      continue;
+    std::string host;
+    std::string tail;
+    bool is_regex = false;
+    if (domain_mode) {
+      std::string_view raw = pattern.substr(2);
+      if (raw.starts_with("*.")) {
+        require_subdomain = true;
+        raw.remove_prefix(2);
+      }
+      size_t split = 0;
+      while (split < raw.size()) {
+        const unsigned char c = static_cast<unsigned char>(raw[split]);
+        if (!(std::isalnum(c) || raw[split] == '.' || raw[split] == '-')) break;
+        ++split;
+      }
+      host = TmbLowerString(raw.substr(0, split));
+      tail.assign(raw.substr(split));
+      if (!tail.empty() && tail[0] == ':') {
+        if (newline == text.size()) break;
+        continue;
+      }
+      if (!tail.empty() && tail[0] == '?') tail.insert(tail.begin(), '/');
+      if (!TmbValidHost(host)) {
+        if (newline == text.size()) break;
+        continue;
+      }
+    } else {
+      std::string_view raw = pattern;
+      if (raw.empty()) {
+        if (newline == text.size()) break;
+        continue;
+      }
+      if (raw.size() > 2 && raw.front() == '/' && raw.back() == '/')
+        is_regex = true;
+      tail.assign(raw);
     }
 
     uint32_t type_allow = 0;
@@ -348,7 +538,16 @@ inline void TmbParseNetworkRules(FilterData* data, std::string_view text,
               dstart = dend + 1;
             }
           }
-        } else if (option == "badfilter") {
+        } else if (option == "rewrite" || option.rfind("rewrite=", 0) == 0 ||
+                   option == "redirect" || option.rfind("redirect=", 0) == 0 ||
+                   option == "redirect-rule" ||
+                   option.rfind("redirect-rule=", 0) == 0) {
+          // TMB applies the rule by blocking instead of fetching a scriptlet.
+        } else if (option == "badfilter" || option == "csp" ||
+                   option.rfind("csp=", 0) == 0 ||
+                   option.rfind("method=", 0) == 0 ||
+                   option == "generichide" || option == "elemhide" ||
+                   option == "ghide" || option == "ehide") {
           unsupported = true;
         } else {
           const uint32_t bit = TmbTypeBit(option);
@@ -385,7 +584,7 @@ inline void TmbParseNetworkRules(FilterData* data, std::string_view text,
     const uint32_t flags =
         (third_party_only ? 2u : 0u) | (first_party_only ? 4u : 0u) |
         (require_subdomain ? 8u : 0u) | (match_case ? 16u : 0u) |
-        (important ? 32u : 0u);
+        (important ? 32u : 0u) | (is_regex ? 64u : 0u);
     TmbEmitRule(data, tracking_group, is_exception, std::move(host),
                 std::move(tail), std::move(domains), type_mask, flags);
     if (newline == text.size()) break;
@@ -396,25 +595,30 @@ inline bool TmbCosmeticScopeAllowed(std::string_view scope) {
   for (char c : scope) {
     const unsigned char u = static_cast<unsigned char>(c);
     if (!(std::isalnum(u) || c == '.' || c == ',' || c == '_' || c == '~' ||
-          c == '-')) return false;
+          c == '-' || c == '*')) return false;
   }
   return true;
 }
 
-inline bool TmbCosmeticSelectorExcluded(std::string_view selector) {
+inline bool TmbCosmeticSelectorInvalid(std::string_view selector) {
   if (selector.empty() || selector.starts_with("+js(") ||
-      selector.starts_with("^") || selector.find(":-abp-") != std::string_view::npos)
-    return true;
+      selector.starts_with("^")) return true;
   for (char c : selector) {
     if (c == '{' || c == '}') return true;
   }
-  static constexpr std::string_view kBanned[] = {
-      ":has-text(", ":matches-css(", ":matches-attr(", ":matches-path(",
-      ":xpath(", ":upward(", ":remove(", ":style(", ":watch-attr(",
-      ":others(", ":min-text-length(", ":nth-ancestor(", ":text(",
-      ":contains(", ":if-not(", ":if("};
-  for (std::string_view banned : kBanned) {
-    if (selector.find(banned) != std::string_view::npos) return true;
+  return selector.find("#@#%#") != std::string_view::npos ||
+         selector.find("#%#") != std::string_view::npos;
+}
+
+inline bool TmbCosmeticSelectorProcedural(std::string_view selector) {
+  static constexpr std::string_view kMarkers[] = {
+      ":has-text(", ":contains(", ":-abp-contains(", ":xpath(",
+      ":-abp-properties(", ":upward(", ":remove(", ":style(",
+      ":matches-css(", ":matches-attr(", ":matches-path(", ":watch-attr(",
+      ":others(", ":min-text-length(", ":nth-ancestor(", ":if-not(",
+      ":if("};
+  for (std::string_view marker : kMarkers) {
+    if (selector.find(marker) != std::string_view::npos) return true;
   }
   return false;
 }
@@ -444,7 +648,8 @@ inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
           bool valid = !host.empty();
           for (size_t i = 0; valid && i < host.size(); ++i) {
             const unsigned char c = static_cast<unsigned char>(host[i]);
-            if (!(std::isalnum(c) || host[i] == '.' || host[i] == '-'))
+            if (!(std::isalnum(c) || host[i] == '.' || host[i] == '-' ||
+                  host[i] == '*'))
               valid = false;
           }
           if (valid) {
@@ -460,13 +665,17 @@ inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
       if (newline == text.size()) break;
       continue;
     }
-    size_t attr = line.find("#@#");
-    int kind = 1;
-    size_t marker_len = 3;
-    if (attr == std::string_view::npos) {
-      attr = line.find("##");
-      kind = 0;
-      marker_len = 2;
+    size_t attr = std::string_view::npos;
+    size_t marker_len = 0;
+    int kind = 0;
+    if ((attr = line.find("#@?#")) != std::string_view::npos) {
+      marker_len = 4; kind = 5;
+    } else if ((attr = line.find("#?#")) != std::string_view::npos) {
+      marker_len = 3; kind = 4;
+    } else if ((attr = line.find("#@#")) != std::string_view::npos) {
+      marker_len = 3; kind = 1;
+    } else if ((attr = line.find("##")) != std::string_view::npos) {
+      marker_len = 2; kind = 0;
     }
     if (attr == std::string_view::npos) {
       if (newline == text.size()) break;
@@ -475,9 +684,14 @@ inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
     const std::string_view scope = line.substr(0, attr);
     const std::string_view selector = line.substr(attr + marker_len);
     if (!TmbCosmeticScopeAllowed(scope) ||
-        TmbCosmeticSelectorExcluded(selector)) {
+        TmbCosmeticSelectorInvalid(selector)) {
       if (newline == text.size()) break;
       continue;
+    }
+    if (kind == 0 || kind == 1) {
+      if (selector.find(":style(") != std::string_view::npos) kind = 6;
+      else if (TmbCosmeticSelectorProcedural(selector))
+        kind = (kind == 1 ? 5 : 4);
     }
     std::string clean(selector);
     for (char& c : clean) {
@@ -492,8 +706,20 @@ inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
   }
 }
 
+inline bool TmbRuntimeWildcardHost(std::string_view host,
+                                   std::string_view pattern) {
+  std::string anchored;
+  anchored.reserve(pattern.size() + 2);
+  anchored.push_back('|');
+  anchored.append(pattern);
+  anchored.push_back('|');
+  return TmbPatternMatches(host, anchored, true);
+}
+
 inline bool TmbRuntimeHostInDomain(std::string_view host,
                                    std::string_view domain) {
+  if (domain.find('*') != std::string_view::npos)
+    return TmbRuntimeWildcardHost(host, domain);
   return host == domain ||
          (host.size() > domain.size() && host.ends_with(domain) &&
           host[host.size() - domain.size() - 1] == '.');
@@ -520,6 +746,33 @@ inline bool TmbRuntimeScopeApplies(std::string_view host,
   return !positive || matched;
 }
 
+inline std::string TmbJsonEscape(std::string_view value) {
+  std::string out;
+  out.reserve(value.size() + 2);
+  out.push_back('"');
+  for (char c : value) {
+    const unsigned char u = static_cast<unsigned char>(c);
+    if (c == '"' || c == '\\') {
+      out.push_back('\\'); out.push_back(c);
+    } else if (c == '\n') {
+      out.append("\\n");
+    } else if (c == '\r') {
+      out.append("\\r");
+    } else if (c == '\t') {
+      out.append("\\t");
+    } else if (u < 0x20) {
+      static constexpr char kHex[] = "0123456789abcdef";
+      out.append("\\u00");
+      out.push_back(kHex[u >> 4]);
+      out.push_back(kHex[u & 15]);
+    } else {
+      out.push_back(c);
+    }
+  }
+  out.push_back('"');
+  return out;
+}
+
 inline std::string BuildCosmeticCSS(const FilterData& data,
                                     std::string_view host) {
   bool generic_disabled = false;
@@ -529,7 +782,7 @@ inline std::string BuildCosmeticCSS(const FilterData& data,
     if (!TmbRuntimeScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) return {};
     if (rule.kind == 2) generic_disabled = true;
-    if (rule.kind == 1) exceptions.insert(rule.selector);
+    if (rule.kind == 1 || rule.kind == 5) exceptions.insert(rule.selector);
   }
   for (const auto& rule : data.cosmetic_rules) {
     if (rule.kind != 0 || (generic_disabled && rule.scope.empty()) ||
@@ -545,6 +798,38 @@ inline std::string BuildCosmeticCSS(const FilterData& data,
     css.append("{display:none!important;}\n");
   }
   return css;
+}
+
+inline std::string BuildProceduralRules(const FilterData& data,
+                                        std::string_view host) {
+  bool generic_disabled = false;
+  bool hide_all = false;
+  std::set<std::string_view> exceptions;
+  for (const auto& rule : data.cosmetic_rules) {
+    if (!TmbRuntimeScopeApplies(host, rule.scope)) continue;
+    if (rule.kind == 3) { hide_all = true; break; }
+    if (rule.kind == 2) generic_disabled = true;
+    if (rule.kind == 1 || rule.kind == 5) exceptions.insert(rule.selector);
+  }
+  if (hide_all) return {};
+  std::string json = "[";
+  bool first = true;
+  for (const auto& rule : data.cosmetic_rules) {
+    if (rule.kind != 4 && rule.kind != 6) continue;
+    if ((generic_disabled && rule.scope.empty()) ||
+        !TmbRuntimeScopeApplies(host, rule.scope) ||
+        exceptions.contains(rule.selector)) continue;
+    if (!first) json.push_back(',');
+    first = false;
+    json.push_back('[');
+    json.append(TmbJsonEscape(rule.selector));
+    json.push_back(',');
+    json.append(std::to_string(rule.kind));
+    json.push_back(']');
+  }
+  if (first) return {};
+  json.push_back(']');
+  return json;
 }
 
 inline std::shared_ptr<const FilterData> ParseFilterData(
@@ -576,20 +861,20 @@ inline bool ShouldBlock(const GURL& url, std::string_view initiator,
                         const FilterData* runtime = nullptr) {
   if (runtime && (block_ads || block_tracking)) {
     if (block_ads &&
-        GroupBlocks(url.host(), url, initiator, third_party, type,
+        GroupBlocks(url, initiator, third_party, type,
                     runtime->ads_block_rules, runtime->ads_exception_rules))
       return true;
     return block_tracking &&
-           GroupBlocks(url.host(), url, initiator, third_party, type,
+           GroupBlocks(url, initiator, third_party, type,
                        runtime->tracking_block_rules,
                        runtime->tracking_exception_rules);
   }
   if (block_ads &&
-      GroupBlocks(url.host(), url, initiator, third_party, type,
+      GroupBlocks(url, initiator, third_party, type,
                   kAdsBlockRules, kAdsExceptionsRules))
     return true;
   return block_tracking &&
-      GroupBlocks(url.host(), url, initiator, third_party, type,
+      GroupBlocks(url, initiator, third_party, type,
                   kTrackingBlockRules, kTrackingExceptionsRules);
 }
 }  // namespace net::tmb

@@ -1,9 +1,15 @@
-# Plain CSS rules only. Procedural filters and third-party scriptlet code are
-# not compiled or executed.
+# Plain CSS and procedural cosmetic rules. Scriptlets, HTML filters and
+# unsupported injection syntax are not compiled.
+function is_procedural(selector) {
+  return selector ~ /:(has-text|contains|-abp-contains|xpath|-abp-properties|upward|remove|style|matches-css|matches-attr|matches-path|watch-attr|others|min-text-length|nth-ancestor|if-not|if)\(/
+}
+BEGIN {
+  # markers: #?# extended hide, #@?# exception, #@# exception, ## hide.
+}
 {
   sub(/\r$/, "")
   if ($0 == "" || $0 ~ /^!/) next
-  if ($0 ~ /^@@\|\|[a-zA-Z0-9.-]+\^\$(generichide|elemhide)$/) {
+  if ($0 ~ /^@@\|\|[a-zA-Z0-9.*_-]+\^\$(generichide|elemhide)$/) {
     host = $0
     sub(/^@@\|\|/, "", host)
     sub(/\^.*/, "", host)
@@ -12,22 +18,39 @@
     next
   }
   if ($0 ~ /^(@@)?\|\|/) next
-  position = index($0, "#@#")
-  if (position) {
-    scope = substr($0, 1, position - 1)
-    selector = substr($0, position + 3)
+  marker_len = 0
+  kind = 0
+  if ((pos = index($0, "#@?#")) > 0) {
+    scope = substr($0, 1, pos - 1)
+    selector = substr($0, pos + 4)
+    kind = 5
+  } else if ((pos = index($0, "#?#")) > 0) {
+    scope = substr($0, 1, pos - 1)
+    selector = substr($0, pos + 3)
+    kind = 4
+  } else if ((pos = index($0, "#@#")) > 0) {
+    scope = substr($0, 1, pos - 1)
+    selector = substr($0, pos + 3)
     kind = 1
-  } else {
-    position = index($0, "##")
-    if (!position) next
-    scope = substr($0, 1, position - 1)
-    selector = substr($0, position + 2)
+  } else if ((pos = index($0, "##")) > 0) {
+    scope = substr($0, 1, pos - 1)
+    selector = substr($0, pos + 2)
     kind = 0
+  } else {
+    next
   }
-  if (selector == "" || selector ~ /^\+js\(/ || selector ~ /^\^/ ||
-      selector ~ /:(has-text|matches-css|matches-attr|matches-path|xpath|upward|remove|style|watch-attr|others|min-text-length|nth-ancestor|text|contains|if-not|if)\(/ ||
-      selector ~ /:-abp-/ || selector ~ /[{}]/) next
-  if (scope ~ /[^a-zA-Z0-9.,_~-]/) next
+  if (selector == "") next
+  if (selector ~ /^\+js\(/ || selector ~ /^\^/) next
+  if (selector ~ /[{}]/) next
+  if (selector ~ /#@#%#|#%#/) next
+  if (kind == 0 || kind == 1) {
+    if (selector ~ /:style\(/) {
+      kind = (kind == 1 ? 6 : 6)
+    } else if (is_procedural(selector)) {
+      kind = (kind == 1 ? 5 : 4)
+    }
+  }
+  if (scope !~ /^[a-zA-Z0-9.,_~*-]*$/) next
   gsub(/\t/, " ", selector)
   printf "%s\t%s\t%d\n", tolower(scope), selector, kind
 }

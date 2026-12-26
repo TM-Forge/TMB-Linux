@@ -19,11 +19,15 @@ function type_bit(name) {
 function set_bit(value, bit) {
   return int(value / bit) % 2 ? value : value + bit
 }
-function emit_rule(group_name, source, host, tail, domains, mask, flags,
-                   output_kind) {
+function emit_rule(group_name, source, host, tail, domains, mask, flags) {
   output_kind = source ? "exceptions" : "block"
   printf "%s\t%s\t%s\t%d\t%d\n", host, tail, domains, mask, flags \
       >> (output_dir "/" group_name "_" output_kind)
+}
+function valid_host(host) {
+  if (host !~ /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/ ||
+      host ~ /\.\./ || host ~ /(^|\.)-|-(\.|$)/) return 0
+  return host != ""
 }
 BEGIN {
   all_types = 8191
@@ -39,7 +43,15 @@ BEGIN {
     is_exception = 1
     sub(/^@@/, "", line)
   }
-  if (line !~ /^\|\|/) next
+
+  domain_mode = 0
+  if (line ~ /^\|\|/) {
+    domain_mode = 1
+  } else if (line ~ /^#/ || line ~ /##/ || line ~ /#@#/ || line ~ /#@\?#/ ||
+             line ~ /#\?#/ || line ~ /#\$#/ || line ~ /#@\$#/ ||
+             line ~ /#%#/ || line ~ /#@%#/) {
+    next
+  }
 
   option_start = index(line, "$")
   if (option_start) {
@@ -48,28 +60,40 @@ BEGIN {
   } else {
     options = ""
   }
+  if (line == "") next
 
-  raw = substr(line, 3)
+  is_regex = 0
+  host = ""
+  tail = ""
   require_subdomain = 0
-  if (raw ~ /^\*\./) {
-    require_subdomain = 1
-    sub(/^\*\./, "", raw)
-  }
-  split_at = match(raw, /[^a-zA-Z0-9.-]/)
-  if (split_at) {
-    host = substr(raw, 1, split_at - 1)
-    tail = substr(raw, split_at)
+  if (domain_mode) {
+    raw = substr(line, 3)
+    if (raw ~ /^\*\./) {
+      require_subdomain = 1
+      sub(/^\*\./, "", raw)
+    }
+    split_at = match(raw, /[^a-zA-Z0-9.-]/)
+    if (split_at) {
+      host = substr(raw, 1, split_at - 1)
+      tail = substr(raw, split_at)
+    } else {
+      host = raw
+      tail = ""
+    }
+    if (tail ~ /^:/) next
+    if (tail ~ /^\?/) tail = "/" tail
+    host = tolower(host)
+    if (!valid_host(host)) next
   } else {
-    host = raw
-    tail = ""
+    # Generic URL pattern (not host-anchored) or /regex/ filter.
+    if (line ~ /^\/.*\/$/) {
+      is_regex = 1
+      tail = line
+    } else {
+      tail = line
+    }
+    if (tail == "") next
   }
-  if (tail ~ /^:/) next
-  if (tail ~ /^\?/) tail = "/" tail
-
-  host = tolower(host)
-  if (host !~ /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/ ||
-      host ~ /\.\./ || host ~ /(^|\.)-|-(\.|$)/) next
-  if (host == "") next
 
   type_allow = 0
   type_deny = 0
@@ -127,7 +151,18 @@ BEGIN {
       }
       continue
     }
-    if (option == "badfilter") {
+    # TMB implements these as blocking (or the rule's existing action) rather
+    # than fetching another third-party scriptlet resource.
+    if (option == "rewrite" || index(option, "rewrite=") == 1 ||
+        option == "redirect" || index(option, "redirect=") == 1 ||
+        option == "redirect-rule" || index(option, "redirect-rule=") == 1) {
+      continue
+    }
+    if (option == "csp" || index(option, "csp=") == 1 ||
+        option == "badfilter" ||
+        index(option, "method=") == 1 ||
+        option == "generichide" || option == "elemhide" ||
+        option == "ghide" || option == "ehide") {
       unsupported = 1
       continue
     }
@@ -166,6 +201,6 @@ BEGIN {
   }
   flags = (third_party_only ? 2 : 0) + (first_party_only ? 4 : 0) \
       + (require_subdomain ? 8 : 0) + (match_case ? 16 : 0) \
-      + (important ? 32 : 0)
+      + (important ? 32 : 0) + (is_regex ? 64 : 0)
   emit_rule(rule_group, is_exception, host, tail, domains, type_mask, flags)
 }

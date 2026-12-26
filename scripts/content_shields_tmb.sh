@@ -66,7 +66,9 @@ awk -f "$root/scripts/compile_cosmetic_tmb.awk" \
     }
     NF==3 {printf "  {%s, %s, %s},\n", quote($1),quote($2),$3}
   ' >> "$work/content_header"
-printf '};\n' >> "$work/content_header"
+printf '};\ninline constexpr std::string_view kTmbCosmeticEngineScript = R"TMB_CE(\n' >> "$work/content_header"
+cat "$root/scripts/tmb_cosmetic_engine.js" >> "$work/content_header"
+printf '\n)TMB_CE";\n' >> "$work/content_header"
 cat "$root/scripts/tmb_cosmetic_runtime.h" >> "$work/content_header"
 copy_changed "$work/content_header" "$src/chrome/renderer/tmb_content_filter.h"
 
@@ -127,22 +129,28 @@ insert "$loader" '  // Set up UserData (pointing to `this`) first.' \
   'net::tmb::RequestType tmb_type' "$work/request_type"
 
 mojom="$src/chrome/common/chrome_render_frame.mojom"
-TMB_SHIELDS_MOJO='  // Native TMB content filtering follows the profile Shields switch.\n  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);'
 if grep -Fq 'SetTmbShields(bool block_ads);' "$mojom"; then
-  edit "$mojom" -e "s/  \/\/ Native TMB content filtering follows the profile Shields switch\./  \/\/ Native TMB content filtering follows the profile Shields switch./" \
-    -e 's/  SetTmbShields(bool block_ads);/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);/'
-elif ! grep -Fq 'SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);' "$mojom"; then
-  edit "$mojom" -e '/^interface ChromeRenderFrame {$/a\  // Native TMB content filtering follows the profile Shields switch.\n  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);'
+  edit "$mojom" -e 's/  SetTmbShields(bool block_ads);/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules);/'
+elif grep -Fq 'SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);' "$mojom"; then
+  edit "$mojom" -e 's/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules);/'
+elif ! grep -Fq 'SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules);' "$mojom"; then
+  edit "$mojom" -e '/^interface ChromeRenderFrame {$/a\  // Native TMB content filtering follows the profile Shields switch.\n  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules);'
 fi
 renderer_h="$src/chrome/renderer/chrome_render_frame_observer.h"
 if ! grep -Fq 'void DidCreateDocumentElement() override;' "$renderer_h"; then
   edit "$renderer_h" -e '/  void DidCreateNewDocument() override;/a\  void DidCreateDocumentElement() override;'
 fi
 if grep -Fq 'void SetTmbShields(bool block_ads) override;' "$renderer_h"; then
-  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads) override;/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css) override;/' \
-    -e 's/  bool tmb_ads_enabled_ = true;/  bool tmb_ads_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;/'
-elif ! grep -Fq 'void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css) override;' "$renderer_h"; then
-  edit "$renderer_h" -e '/  \/\/ chrome::mojom::ChromeRenderFrame:/a\  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css) override;\n  bool tmb_ads_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;'
+  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads) override;/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules) override;/' \
+    -e 's/  bool tmb_ads_enabled_ = true;/  bool tmb_ads_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;\n  std::string tmb_procedural_rules_;/'
+elif grep -Fq 'void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css) override;' "$renderer_h"; then
+  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css) override;/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules) override;/' \
+    -e '/  std::string tmb_cosmetic_css_;/a\  std::string tmb_procedural_rules_;'
+elif ! grep -Fq 'void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css, const std::string& procedural_rules) override;' "$renderer_h"; then
+  edit "$renderer_h" -e '/  \/\/ chrome::mojom::ChromeRenderFrame:/a\  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules) override;\n  bool tmb_ads_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;\n  std::string tmb_procedural_rules_;'
+fi
+if ! grep -Fq 'std::string tmb_procedural_rules_;' "$renderer_h"; then
+  edit "$renderer_h" -e '/  std::string tmb_cosmetic_css_;/a\  std::string tmb_procedural_rules_;'
 fi
 renderer="$src/chrome/renderer/chrome_render_frame_observer.cc"
 include "$renderer" 'chrome/renderer/tmb_content_filter.h'
@@ -158,10 +166,12 @@ if ! grep -Fq 'void RunTmbDocumentStart();' "$renderer_h"; then
 fi
 cat > "$work/renderer" <<'CPP'
 void ChromeRenderFrameObserver::SetTmbShields(
-    bool block_ads, bool runtime_database, const std::string& cosmetic_css) {
+    bool block_ads, bool runtime_database, const std::string& cosmetic_css,
+    const std::string& procedural_rules) {
   tmb_ads_enabled_ = block_ads;
   tmb_runtime_database_ = runtime_database;
   tmb_cosmetic_css_ = cosmetic_css;
+  tmb_procedural_rules_ = procedural_rules;
 }
 
 void ChromeRenderFrameObserver::DidCreateDocumentElement() {
@@ -179,8 +189,16 @@ void ChromeRenderFrameObserver::DidCreateDocumentElement() {
 }
 
 void ChromeRenderFrameObserver::RunTmbDocumentStart() {
-  // TMB does not inject YouTube-specific scripts; only the local database
-  // rules (EasyList/EasyPrivacy) apply to YouTube like any other site.
+  if (!tmb_ads_enabled_) return;
+  const GURL url = render_frame()->GetWebFrame()->GetDocument().Url();
+  if (!url.SchemeIsHTTPOrHTTPS()) return;
+  const std::string rules = tmb_runtime_database_
+      ? tmb_procedural_rules_
+      : tmb::content_filter::BuildProceduralRules(url.host());
+  if (!rules.empty()) {
+    render_frame()->ExecuteJavaScript(base::UTF8ToUTF16(
+        tmb::content_filter::BuildProceduralScript(rules)));
+  }
 }
 
 CPP

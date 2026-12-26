@@ -212,7 +212,14 @@ if 'TmbCosmeticCSSForHost' not in text:
     text = insert_after(text, anchor,
         '\n  bool TmbShieldsRuntimeDatabaseActive();\n'
         '  std::string TmbCosmeticCSSForHost(std::string_view host);\n'
+        '  std::string TmbProceduralRulesForHost(std::string_view host);\n'
         '  void UpdateTmbShieldsDatabase();\n', rel)
+if 'TmbProceduralRulesForHost' not in text:
+    anchor_method = '  std::string TmbCosmeticCSSForHost(std::string_view host);\n'
+    if anchor_method not in text:
+        raise SystemExit('error: profile_network_context_service.h cosmetic anchor missing')
+    text = insert_after(text, anchor_method,
+        '  std::string TmbProceduralRulesForHost(std::string_view host);\n', rel)
 if 'EnsureTmbShieldsDatabaseLoaded' not in text:
     anchor = '  PrefChangeRegistrar pref_change_registrar_;\n'
     if anchor not in text:
@@ -324,6 +331,19 @@ void ProfileNetworkContextService::UpdateTmbShieldsDatabase() {
     if anchor not in text:
         raise SystemExit('error: profile UpdateAcceptLanguage anchor missing')
     text = insert_before(text, anchor, methods, rel)
+if 'ProfileNetworkContextService::TmbProceduralRulesForHost' not in text:
+    anchor_rules = 'void ProfileNetworkContextService::UpdateTmbShieldsDatabase() {\n'
+    if anchor_rules not in text:
+        raise SystemExit('error: profile procedural update anchor missing')
+    method_rules = '''std::string ProfileNetworkContextService::TmbProceduralRulesForHost(
+    std::string_view host) {
+  EnsureTmbShieldsDatabaseLoaded();
+  if (!tmb_filter_data_) return {};
+  return net::tmb::BuildProceduralRules(*tmb_filter_data_, host);
+}
+
+'''
+    text = insert_before(text, anchor_rules, method_rules, rel)
 if 'network_context_params->tmb_ads_list' not in text:
     anchor = """  network_context_params->tmb_block_tracking =
       profile_->GetPrefs()->GetBoolean("tmb.shields.tracking");

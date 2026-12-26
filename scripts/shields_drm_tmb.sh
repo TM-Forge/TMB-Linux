@@ -98,7 +98,7 @@ namespace net::tmb {
 inline constexpr uint32_t kAllRequestTypes = 8191u;
 enum RuleFlag : uint32_t {
   kThirdPartyOnly = 2u, kFirstPartyOnly = 4u, kRequireSubdomain = 8u,
-  kMatchCase = 16u, kImportant = 32u
+  kMatchCase = 16u, kImportant = 32u, kRegexPattern = 64u
 };
 struct Rule {
   std::string_view host;

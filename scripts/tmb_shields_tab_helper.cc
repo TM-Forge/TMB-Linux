@@ -80,6 +80,9 @@ void TmbShieldsTabHelper::UpdateFrame(content::RenderFrameHost* frame,
   const std::string css =
       runtime_database ? service->TmbCosmeticCSSForHost(url.host())
                        : std::string();
+  const std::string procedural =
+      runtime_database ? service->TmbProceduralRulesForHost(url.host())
+                       : std::string();
   remote->SetTmbShields(profile_->GetPrefs()->GetBoolean("tmb.shields.adblock"),
-                        runtime_database, css);
+                        runtime_database, css, procedural);
 }
