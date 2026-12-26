@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Give the New tab / New window / New Incognito app-menu buttons a top margin
-# and rounded top corners while keeping TMB's square bottom edges.
+# and square corners (no rounded edges).
 set -euo pipefail
 
 if [[ -f "$(dirname -- "${BASH_SOURCE[0]}")/tma_ui.sh" ]]; then
@@ -12,12 +12,6 @@ src="${1:?usage: app_menu_block_tmb.sh chromium-src}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 copy_changed() { if ! cmp -s "$1" "$2"; then cp "$1" "$2"; fi; }
-include() {
-  local file="$1" header="$2"
-  grep -Fq "#include \"$header\"" "$file" && return 0
-  sed "0,/#include /s@#include @#include \"$header\"\n#include @" "$file" > "$work/edit"
-  copy_changed "$work/edit" "$file"
-}
 
 provider="$src/chrome/browser/ui/views/chrome_layout_provider.cc"
 button="$src/chrome/browser/ui/views/app_menu/app_menu_block_button.cc"
@@ -41,108 +35,72 @@ if ! grep -Fq 'TMB block buttons have a top margin.' "$provider"; then
   copy_changed "$work/edit" "$provider"
 fi
 
-for header in cc/paint/paint_flags.h third_party/skia/include/core/SkRRect.h \
-    ui/color/color_provider.h ui/color/color_variant.h ui/gfx/canvas.h \
-    ui/gfx/geometry/rect_f.h ui/gfx/geometry/rounded_corners_f.h \
-    ui/gfx/geometry/skia_conversions.h ui/views/view.h; do
-  include "$button" "$header"
-done
+# Convert both the stock Chromium source and an earlier rounded-top patch to
+# the square version, so re-running setup on an existing checkout converges.
+python3 - "$button" <<'PY'
+import re
+import sys
+from pathlib import Path
 
-if ! grep -Fq 'class TmbTopRoundedBlockBorder final' "$button"; then
-  cat > "$work/border" <<'CPP'
-namespace {
+path = Path(sys.argv[1])
+text = path.read_text()
 
-// TMB top block buttons have rounded top corners and square bottom corners.
-class TmbTopRoundedBlockBorder final : public views::Border {
- public:
-  TmbTopRoundedBlockBorder(float top_radius, ui::ColorVariant color)
-      : top_radius_(top_radius) {
-    set_color(color);
-  }
-  TmbTopRoundedBlockBorder(const TmbTopRoundedBlockBorder&) = delete;
-  TmbTopRoundedBlockBorder& operator=(const TmbTopRoundedBlockBorder&) = delete;
+# Remove the earlier custom top-rounded border class/namespace if present.
+text = re.sub(
+    r'\nnamespace \{\n\n// TMB top block buttons have rounded top corners and square bottom corners\.\n'
+    r'class TmbTopRoundedBlockBorder final.*?\n\}  // namespace\n',
+    '\n', text, flags=re.S)
 
-  void Paint(const views::View& view, gfx::Canvas* canvas) override {
-    gfx::RectF bounds(view.GetLocalBounds());
-    bounds.Inset(0.5f);
-    const SkVector radii[4] = {
-        {top_radius_, top_radius_},
-        {top_radius_, top_radius_},
-        {0.0f, 0.0f},
-        {0.0f, 0.0f},
-    };
-    cc::PaintFlags flags;
-    flags.setAntiAlias(true);
-    flags.setStyle(cc::PaintFlags::kStroke_Style);
-    flags.setStrokeWidth(1.0f);
-    flags.setColor(color().ResolveToSkColor(view.GetColorProvider()));
-    canvas->sk_canvas()->drawRRect(
-        SkRRect::MakeRectRadii(gfx::RectFToSkRect(bounds), radii), flags);
-  }
+# Force the corner radius token to zero (any margin above it stays intact).
+text = re.sub(
+    r'  // TMB top block buttons have rounded top corners\.\n  const int corner_radius = 12;\n',
+    '  // TMB block buttons are square.\n  const int corner_radius = 0;\n', text)
+text = re.sub(
+    r'  const int corner_radius =\n\s*provider->GetCornerRadiusMetric\(kActionAppMenuBlockEntryCornerRadius\);\n',
+    '  // TMB block buttons are square.\n  const int corner_radius = 0;\n', text)
+text = re.sub(r'const int corner_radius = (?!0;)\d+;', 'const int corner_radius = 0;', text)
+if 'const int corner_radius = 0;' not in text:
+    raise SystemExit('error: corner radius block not found in AppMenuBlockButton')
 
-  gfx::Insets GetInsets() const override { return gfx::Insets(1); }
-  gfx::Size GetMinimumSize() const override { return gfx::Size(2, 2); }
-  void OnViewThemeChanged(views::View* view) override {
-    if (color().IsLogical()) {
-      view->SchedulePaint();
-    }
-  }
+# Stock square background; also replace the earlier top-rounded background.
+text = re.sub(
+    r'  // TMB top block buttons have rounded top corners only\.\n'
+    r'  SetBackground\(views::CreateRoundedRectBackground\(\n'
+    r'      kColorAppMenuBlockButtonBackground,\n'
+    r'      gfx::RoundedCornersF\(corner_radius, corner_radius, 0, 0\), 1\)\);\n',
+    '  // TMB block buttons are square.\n'
+    '  SetBackground(views::CreateRoundedRectBackground(\n'
+    '      kColorAppMenuBlockButtonBackground, corner_radius));\n', text)
+text = re.sub(
+    r'  // TMB block buttons are square\.\n'
+    r'  SetBackground\(views::CreateRoundedRectBackground\(\n'
+    r'      kColorAppMenuBlockButtonBackground,\n'
+    r'      gfx::RoundedCornersF\([^)]*\), 1\)\);\n',
+    '  // TMB block buttons are square.\n'
+    '  SetBackground(views::CreateRoundedRectBackground(\n'
+    '      kColorAppMenuBlockButtonBackground, corner_radius));\n', text)
 
- private:
-  float top_radius_;
-};
+# Square highlight path instead of a rounded-rect path generator.
+text = re.sub(
+    r'  views::InstallRoundRectHighlightPathGenerator\(this, gfx::Insets\(\),\n'
+    r'\s*corner_radius\);\n',
+    '  views::InstallRectHighlightPathGenerator(this);\n', text)
 
-}  // namespace
+# Restore the stock square border if the earlier custom border was installed.
+text = re.sub(
+    r'  SetBorder\(std::make_unique<TmbTopRoundedBlockBorder>\(\n'
+    r'      corner_radius_,\n'
+    r'      is_disabled \? ui::ColorId\{ui::kColorButtonBorderDisabled\}\n'
+    r'                  : ui::ColorId\{kColorAppMenuBlockButtonBorder\}\)\);\n',
+    '  SetBorder(views::CreateRoundedRectBorder(\n'
+    '      /*thickness=*/1, corner_radius_,\n'
+    '      is_disabled ? ui::ColorId{ui::kColorButtonBorderDisabled}\n'
+    '                  : ui::ColorId{kColorAppMenuBlockButtonBorder}));\n', text)
 
-CPP
-  awk -v body="$work/border" '
-    !done && index($0, "AppMenuBlockButton::AppMenuBlockButton(") {
-      while ((getline line < body) > 0) print line;
-      close(body);
-      done = 1;
-    }
-    { print }
-    END { if (!done) exit 3 }
-  ' "$button" > "$work/edit"
-  copy_changed "$work/edit" "$button"
-fi
+if 'TmbTopRoundedBlockBorder' in text:
+    raise SystemExit('error: custom rounded border still present in AppMenuBlockButton')
 
-if ! grep -Fq 'TMB top block buttons have rounded top corners.' "$button"; then
-  sed '/const int corner_radius =/,/kActionAppMenuBlockEntryCornerRadius);/c\  // TMB top block buttons have rounded top corners.\n  const int corner_radius = 12;' \
-    "$button" > "$work/edit"
-  copy_changed "$work/edit" "$button"
-fi
+path.write_text(text)
+PY
 
-if ! grep -Fq 'gfx::RoundedCornersF(corner_radius, corner_radius, 0, 0)' "$button"; then
-  sed '/SetBackground(views::CreateRoundedRectBackground(/,/kColorAppMenuBlockButtonBackground, corner_radius));/c\  // TMB top block buttons have rounded top corners only.\n  SetBackground(views::CreateRoundedRectBackground(\n      kColorAppMenuBlockButtonBackground,\n      gfx::RoundedCornersF(corner_radius, corner_radius, 0, 0), 1));' \
-    "$button" > "$work/edit"
-  copy_changed "$work/edit" "$button"
-fi
-
-if ! grep -Fq 'SetBorder(std::make_unique<TmbTopRoundedBlockBorder>' "$button"; then
-  cat > "$work/border_set" <<'CPP'
-  SetBorder(std::make_unique<TmbTopRoundedBlockBorder>(
-      corner_radius_,
-      is_disabled ? ui::ColorId{ui::kColorButtonBorderDisabled}
-                  : ui::ColorId{kColorAppMenuBlockButtonBorder}));
-CPP
-  awk -v body="$work/border_set" '
-    /^  SetBorder\(views::CreateRoundedRectBorder\($/ {
-      while ((getline line < body) > 0) print line;
-      close(body);
-      skip = 1;
-      next;
-    }
-    skip && /^                  : ui::ColorId\{kColorAppMenuBlockButtonBorder\}\)\);$/ {
-      skip = 0;
-      done = 1;
-      next;
-    }
-    skip { next }
-    { print }
-    END { if (!done) exit 3 }
-  ' "$button" > "$work/edit"
-  copy_changed "$work/edit" "$button"
-fi
-
-printf 'TMB app-menu top block buttons use top margin and rounded top corners.\n'
+printf 'TMB app-menu block buttons use top margin and square corners.\n'

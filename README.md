@@ -31,6 +31,8 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 ~/TMWorks/tmb/tmb-open-url https://example.com
 ```
 
+`install.sh` ติดตั้ง desktop entry ไว้ที่ `~/.local/share/applications/tmb.desktop` (พร้อมไอคอนใน `~/.local/share/icons/hicolor/scalable/apps/tmb.svg`) โดยชี้ `Exec` มาที่ตำแหน่งที่ติดตั้งจริง ทำให้ค้นหาเจอในเมนูแอป (Super)
+
 ตัว launcher ตั้งค่า `LD_LIBRARY_PATH`, `LIBVA_DRIVERS_PATH`, `LIBGL_DRIVERS_PATH`, `GBM_BACKENDS_PATH`, `VK_DRIVER_FILES` และ EGL vendor ให้ชี้ไปที่ `runtime/` เพื่อไม่ใช้แพ็กเกจ FFmpeg/libva/Mesa ของระบบ
 
 ## asset ของ release
