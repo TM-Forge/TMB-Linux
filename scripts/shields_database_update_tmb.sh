@@ -200,6 +200,15 @@ write(rel, text)
 # --- chrome/browser/net/profile_network_context_service.h ------------------
 rel = 'chrome/browser/net/profile_network_context_service.h'
 text = read(rel)
+text = text.replace(
+    'std::string TmbCosmeticCSSForHost(std::string_view host);',
+    'std::string TmbCosmeticCSSForHost(std::string_view host, bool block_ads, bool block_tracking);')
+text = text.replace(
+    'std::string TmbProceduralRulesForHost(std::string_view host);',
+    'std::string TmbProceduralRulesForHost(std::string_view host, bool block_ads, bool block_tracking);')
+text = text.replace(
+    'std::string TmbCSPForURL(const GURL& url);',
+    'std::string TmbCSPForURL(const GURL& url, bool block_ads, bool block_tracking);')
 if 'struct FilterData;' not in text:
     text = replace_once(text,
         'class ProfileNetworkContextService\n',
@@ -211,22 +220,22 @@ if 'TmbCosmeticCSSForHost' not in text:
         raise SystemExit('error: profile_network_context_service.h public anchor missing')
     text = insert_after(text, anchor,
         '\n  bool TmbShieldsRuntimeDatabaseActive();\n'
-        '  std::string TmbCosmeticCSSForHost(std::string_view host);\n'
-        '  std::string TmbProceduralRulesForHost(std::string_view host);\n'
-        '  std::string TmbCSPForURL(const GURL& url);\n'
+        '  std::string TmbCosmeticCSSForHost(std::string_view host, bool block_ads, bool block_tracking);\n'
+        '  std::string TmbProceduralRulesForHost(std::string_view host, bool block_ads, bool block_tracking);\n'
+        '  std::string TmbCSPForURL(const GURL& url, bool block_ads, bool block_tracking);\n'
         '  void UpdateTmbShieldsDatabase();\n', rel)
 if 'TmbProceduralRulesForHost' not in text:
-    anchor_method = '  std::string TmbCosmeticCSSForHost(std::string_view host);\n'
+    anchor_method = '  std::string TmbCosmeticCSSForHost(std::string_view host, bool block_ads, bool block_tracking);\n'
     if anchor_method not in text:
         raise SystemExit('error: profile_network_context_service.h cosmetic anchor missing')
     text = insert_after(text, anchor_method,
-        '  std::string TmbProceduralRulesForHost(std::string_view host);\n', rel)
+        '  std::string TmbProceduralRulesForHost(std::string_view host, bool block_ads, bool block_tracking);\n', rel)
 if 'TmbCSPForURL' not in text:
-    anchor_method = '  std::string TmbProceduralRulesForHost(std::string_view host);\n'
+    anchor_method = '  std::string TmbProceduralRulesForHost(std::string_view host, bool block_ads, bool block_tracking);\n'
     if anchor_method not in text:
         raise SystemExit('error: profile_network_context_service.h procedural anchor missing')
     text = insert_after(text, anchor_method,
-        '  std::string TmbCSPForURL(const GURL& url);\n', rel)
+        '  std::string TmbCSPForURL(const GURL& url, bool block_ads, bool block_tracking);\n', rel)
 if 'class GURL;' not in text:
     text = replace_once(text,
         'class ProfileNetworkContextService\n',
@@ -247,6 +256,53 @@ write(rel, text)
 # --- chrome/browser/net/profile_network_context_service.cc -----------------
 rel = 'chrome/browser/net/profile_network_context_service.cc'
 text = read(rel)
+old_css = """std::string ProfileNetworkContextService::TmbCosmeticCSSForHost(
+    std::string_view host, bool block_ads, bool block_tracking) {
+  EnsureTmbShieldsDatabaseLoaded();
+  if (!tmb_filter_data_) return {};
+  return net::tmb::BuildCosmeticCSS(*tmb_filter_data_, host, block_ads,
+                                    block_tracking);
+}"""
+new_css = """std::string ProfileNetworkContextService::TmbCosmeticCSSForHost(
+    std::string_view host, bool block_ads, bool block_tracking) {
+  EnsureTmbShieldsDatabaseLoaded();
+  if (!tmb_filter_data_) return {};
+  return net::tmb::BuildCosmeticCSS(*tmb_filter_data_, host, block_ads,
+                                    block_tracking);
+}"""
+if old_css in text:
+    text = text.replace(old_css, new_css)
+old_proc = """std::string ProfileNetworkContextService::TmbProceduralRulesForHost(
+    std::string_view host) {
+  EnsureTmbShieldsDatabaseLoaded();
+  if (!tmb_filter_data_) return {};
+  return net::tmb::BuildProceduralRules(*tmb_filter_data_, host);
+}"""
+new_proc = """std::string ProfileNetworkContextService::TmbProceduralRulesForHost(
+    std::string_view host, bool block_ads, bool block_tracking) {
+  EnsureTmbShieldsDatabaseLoaded();
+  if (!tmb_filter_data_) return {};
+  return net::tmb::BuildProceduralRules(*tmb_filter_data_, host, block_ads,
+                                        block_tracking);
+}"""
+if old_proc in text:
+    text = text.replace(old_proc, new_proc)
+old_csp = """std::string ProfileNetworkContextService::TmbCSPForURL(
+    const GURL& url) {
+  EnsureTmbShieldsDatabaseLoaded();
+  if (!tmb_filter_data_) return net::tmb::BuildCSP(url);
+  return net::tmb::BuildCSP(url, tmb_filter_data_.get());
+}"""
+new_csp = """std::string ProfileNetworkContextService::TmbCSPForURL(
+    const GURL& url, bool block_ads, bool block_tracking) {
+  EnsureTmbShieldsDatabaseLoaded();
+  if (!tmb_filter_data_)
+    return net::tmb::BuildCSP(url, nullptr, block_ads, block_tracking);
+  return net::tmb::BuildCSP(url, tmb_filter_data_.get(), block_ads,
+                            block_tracking);
+}"""
+if old_csp in text:
+    text = text.replace(old_csp, new_csp)
 includes = [
     'base/files/file_util.h',
     'net/url_request/tmb_privacy_filter.h',
@@ -323,10 +379,11 @@ bool ProfileNetworkContextService::TmbShieldsRuntimeDatabaseActive() {
 }
 
 std::string ProfileNetworkContextService::TmbCosmeticCSSForHost(
-    std::string_view host) {
+    std::string_view host, bool block_ads, bool block_tracking) {
   EnsureTmbShieldsDatabaseLoaded();
   if (!tmb_filter_data_) return {};
-  return net::tmb::BuildCosmeticCSS(*tmb_filter_data_, host);
+  return net::tmb::BuildCosmeticCSS(*tmb_filter_data_, host, block_ads,
+                                    block_tracking);
 }
 
 void ProfileNetworkContextService::UpdateTmbShieldsDatabase() {
@@ -349,10 +406,11 @@ if 'ProfileNetworkContextService::TmbProceduralRulesForHost' not in text:
     if anchor_rules not in text:
         raise SystemExit('error: profile procedural update anchor missing')
     method_rules = '''std::string ProfileNetworkContextService::TmbProceduralRulesForHost(
-    std::string_view host) {
+    std::string_view host, bool block_ads, bool block_tracking) {
   EnsureTmbShieldsDatabaseLoaded();
   if (!tmb_filter_data_) return {};
-  return net::tmb::BuildProceduralRules(*tmb_filter_data_, host);
+  return net::tmb::BuildProceduralRules(*tmb_filter_data_, host, block_ads,
+                                        block_tracking);
 }
 
 '''
@@ -362,10 +420,12 @@ if 'ProfileNetworkContextService::TmbCSPForURL' not in text:
     if anchor_csp not in text:
         raise SystemExit('error: profile csp update anchor missing')
     method_csp = """std::string ProfileNetworkContextService::TmbCSPForURL(
-    const GURL& url) {
+    const GURL& url, bool block_ads, bool block_tracking) {
   EnsureTmbShieldsDatabaseLoaded();
-  if (!tmb_filter_data_) return net::tmb::BuildCSP(url);
-  return net::tmb::BuildCSP(url, tmb_filter_data_.get());
+  if (!tmb_filter_data_)
+    return net::tmb::BuildCSP(url, nullptr, block_ads, block_tracking);
+  return net::tmb::BuildCSP(url, tmb_filter_data_.get(), block_ads,
+                            block_tracking);
 }
 
 """

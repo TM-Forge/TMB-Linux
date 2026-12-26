@@ -605,6 +605,7 @@ struct TmbRuntimeCosmeticRule {
   std::string_view scope;
   std::string_view selector;
   int kind;
+  bool tracking = false;
 };
 
 struct FilterData {
@@ -1045,7 +1046,8 @@ inline bool TmbBraceRemoveTrue(std::string_view declarations) {
   return false;
 }
 
-inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
+inline void TmbParseCosmeticRules(FilterData* data, std::string_view text,
+                                  bool tracking_group) {
   size_t pos = 0;
   while (pos <= text.size()) {
     size_t newline = text.find('\n', pos);
@@ -1122,7 +1124,7 @@ inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
         if (!scope.empty()) {
           data->cosmetic_rules.push_back(
               {TmbStore(data, std::move(scope)), std::string_view(),
-               generic_hide ? 2 : 3});
+               generic_hide ? 2 : 3, tracking_group});
         }
       }
       if (newline == text.size()) break;
@@ -1219,7 +1221,8 @@ inline void TmbParseCosmeticRules(FilterData* data, std::string_view text) {
     const std::string_view stored_scope = TmbStore(data, lower_scope);
     const std::string_view stored_selector =
         TmbStore(data, std::move(clean));
-    data->cosmetic_rules.push_back({stored_scope, stored_selector, kind});
+    data->cosmetic_rules.push_back(
+        {stored_scope, stored_selector, kind, tracking_group});
     if (newline == text.size()) break;
   }
 }
@@ -1292,11 +1295,14 @@ inline std::string TmbJsonEscape(std::string_view value) {
 }
 
 inline std::string BuildCosmeticCSS(const FilterData& data,
-                                    std::string_view host) {
+                                    std::string_view host,
+                                    bool block_ads = true,
+                                    bool block_tracking = true) {
   bool generic_disabled = false;
   std::set<std::string_view> hidden;
   std::set<std::string_view> exceptions;
   for (const auto& rule : data.cosmetic_rules) {
+    if (rule.tracking ? !block_tracking : !block_ads) continue;
     if (!TmbRuntimeScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) return {};
     if (rule.kind == 2) generic_disabled = true;
@@ -1304,6 +1310,7 @@ inline std::string BuildCosmeticCSS(const FilterData& data,
       exceptions.insert(rule.selector);
   }
   for (const auto& rule : data.cosmetic_rules) {
+    if (rule.tracking ? !block_tracking : !block_ads) continue;
     if (rule.kind != 0 || (generic_disabled && rule.scope.empty()) ||
         !TmbRuntimeScopeApplies(host, rule.scope) ||
         exceptions.contains(rule.selector)) {
@@ -1320,11 +1327,14 @@ inline std::string BuildCosmeticCSS(const FilterData& data,
 }
 
 inline std::string BuildProceduralRules(const FilterData& data,
-                                        std::string_view host) {
+                                        std::string_view host,
+                                        bool block_ads = true,
+                                        bool block_tracking = true) {
   bool generic_disabled = false;
   bool hide_all = false;
   std::set<std::string_view> exceptions;
   for (const auto& rule : data.cosmetic_rules) {
+    if (rule.tracking ? !block_tracking : !block_ads) continue;
     if (!TmbRuntimeScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) { hide_all = true; break; }
     if (rule.kind == 2) generic_disabled = true;
@@ -1335,6 +1345,7 @@ inline std::string BuildProceduralRules(const FilterData& data,
   std::string json = "[";
   bool first = true;
   for (const auto& rule : data.cosmetic_rules) {
+    if (rule.tracking ? !block_tracking : !block_ads) continue;
     if (rule.kind != 4 && rule.kind != 6 && rule.kind != 8 &&
         rule.kind != 10) continue;
     if ((generic_disabled && rule.scope.empty()) ||
@@ -1359,8 +1370,8 @@ inline std::shared_ptr<const FilterData> ParseFilterData(
   auto data = std::make_shared<FilterData>();
   TmbParseNetworkRules(data.get(), ads_list, false);
   TmbParseNetworkRules(data.get(), tracking_list, true);
-  TmbParseCosmeticRules(data.get(), ads_list);
-  TmbParseCosmeticRules(data.get(), tracking_list);
+  TmbParseCosmeticRules(data.get(), ads_list, false);
+  TmbParseCosmeticRules(data.get(), tracking_list, true);
   if (data->ads_block_rules.empty() || data->tracking_block_rules.empty())
     return nullptr;
   const auto rule_rank = [](const Rule& rule) {
@@ -1436,23 +1447,28 @@ inline std::string BuildCspFromRules(std::span<const Rule> block_rules,
   return result;
 }
 
-inline std::string BuildCSP(const GURL& url, const FilterData* runtime) {
+inline std::string BuildCSP(const GURL& url, const FilterData* runtime,
+                            bool block_ads = true,
+                            bool block_tracking = true) {
   const std::string_view page_host = url.host();
+  std::string ads;
+  std::string tracking;
   if (runtime) {
-    std::string ads = BuildCspFromRules(runtime->ads_csp_rules,
-                                        runtime->ads_csp_exceptions, url,
-                                        page_host);
-    std::string tracking = BuildCspFromRules(runtime->tracking_csp_rules,
-                                             runtime->tracking_csp_exceptions,
-                                             url, page_host);
-    if (!ads.empty() && !tracking.empty()) ads.push_back('\n');
-    ads.append(tracking);
-    return ads;
+    if (block_ads)
+      ads = BuildCspFromRules(runtime->ads_csp_rules,
+                              runtime->ads_csp_exceptions, url, page_host);
+    if (block_tracking)
+      tracking = BuildCspFromRules(runtime->tracking_csp_rules,
+                                   runtime->tracking_csp_exceptions, url,
+                                   page_host);
+  } else {
+    if (block_ads)
+      ads = BuildCspFromRules(kAdsCspBlockRules, kAdsCspExceptionsRules, url,
+                              page_host);
+    if (block_tracking)
+      tracking = BuildCspFromRules(kTrackingCspBlockRules,
+                                   kTrackingCspExceptionsRules, url, page_host);
   }
-  std::string ads = BuildCspFromRules(kAdsCspBlockRules, kAdsCspExceptionsRules,
-                                      url, page_host);
-  std::string tracking = BuildCspFromRules(
-      kTrackingCspBlockRules, kTrackingCspExceptionsRules, url, page_host);
   if (!ads.empty() && !tracking.empty()) ads.push_back('\n');
   ads.append(tracking);
   return ads;

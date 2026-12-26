@@ -77,13 +77,21 @@ void TmbShieldsTabHelper::UpdateFrame(content::RenderFrameHost* frame,
   auto* service = ProfileNetworkContextServiceFactory::GetForContext(profile_);
   const bool runtime_database =
       service && service->TmbShieldsRuntimeDatabaseActive();
+  const bool block_ads =
+      profile_->GetPrefs()->GetBoolean("tmb.shields.adblock");
+  const bool block_tracking =
+      profile_->GetPrefs()->GetBoolean("tmb.shields.tracking");
   const std::string css =
-      runtime_database ? service->TmbCosmeticCSSForHost(url.host())
+      runtime_database ? service->TmbCosmeticCSSForHost(
+                             url.host(), block_ads, block_tracking)
                        : std::string();
   const std::string procedural =
-      runtime_database ? service->TmbProceduralRulesForHost(url.host())
+      runtime_database ? service->TmbProceduralRulesForHost(
+                             url.host(), block_ads, block_tracking)
                        : std::string();
-  const std::string csp = service ? service->TmbCSPForURL(url) : std::string();
-  remote->SetTmbShields(profile_->GetPrefs()->GetBoolean("tmb.shields.adblock"),
-                        runtime_database, css, procedural, csp);
+  const std::string csp = service
+      ? service->TmbCSPForURL(url, block_ads, block_tracking)
+      : std::string();
+  remote->SetTmbShields(block_ads, block_tracking, runtime_database, css,
+                        procedural, csp);
 }

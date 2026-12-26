@@ -18,6 +18,7 @@ function normalize_host(host) {
 }
 BEGIN {
   # markers: #?# extended hide, #@?# exception, #@# exception, ## hide.
+  tracking_group = (rule_group == "tracking" ? 1 : 0)
 }
 {
   sub(/\r$/, "")
@@ -68,7 +69,7 @@ BEGIN {
         if (valid_scope_host(d)) scope = d
       }
       if (scope != "") {
-        printf "%s\t\t%d\n", scope, kind
+        printf "%s\t\t%d\t%d\n", scope, kind, tracking_group
         next
       }
     }
@@ -130,5 +131,5 @@ BEGIN {
   # kinds 8/9 = HTML filter block/exception, 10/11 = scriptlet block/exception.
   if (scope !~ /^[a-zA-Z0-9.,_~*-]*$/) next
   gsub(/\t/, " ", selector)
-  printf "%s\t%s\t%d\n", tolower(scope), selector, kind
+  printf "%s\t%s\t%d\t%d\n", tolower(scope), selector, kind, tracking_group
 }

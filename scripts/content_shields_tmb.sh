@@ -46,13 +46,17 @@ struct CosmeticRule {
   std::string_view scope;
   std::string_view selector;
   int kind;  // 0 hide, 1 exception, 2 disable generic, 3 disable all CSS.
+  int tracking;  // 0 EasyList (ads), 1 EasyPrivacy (tracking).
 };
 inline const CosmeticRule kCosmeticRules[] = {
-  {"", "", 1},
+  {"", "", 1, 0},
 CPP
-awk -f "$root/scripts/compile_cosmetic_tmb.awk" \
-    "$root/assets/tmb/blocklists/easylist.txt" \
-    "$root/assets/tmb/blocklists/easyprivacy.txt" | LC_ALL=C sort -u |
+for spec in ads:easylist tracking:easyprivacy; do
+  IFS=: read -r group list <<< "$spec"
+  awk -v rule_group="$group" -f "$root/scripts/compile_cosmetic_tmb.awk" \
+      "$root/assets/tmb/blocklists/$list.txt" >> "$work/cosmetic_rules"
+done
+LC_ALL=C sort -u "$work/cosmetic_rules" |
   awk -F '\t' '
     function quote(s, out, i, c) {
       out = "std::string_view(\""
@@ -64,7 +68,7 @@ awk -f "$root/scripts/compile_cosmetic_tmb.awk" \
       }
       return out "\", " length(s) ")"
     }
-    NF==3 {printf "  {%s, %s, %s},\n", quote($1),quote($2),$3}
+    NF==4 {printf "  {%s, %s, %s, %s},\n", quote($1),quote($2),$3,$4}
   ' >> "$work/content_header"
 printf '};\ninline constexpr std::string_view kTmbCosmeticEngineScript = R"TMB_CE(\n' >> "$work/content_header"
 cat "$root/scripts/tmb_cosmetic_engine.js" >> "$work/content_header"
@@ -130,29 +134,39 @@ insert "$loader" '  // Set up UserData (pointing to `this`) first.' \
 
 mojom="$src/chrome/common/chrome_render_frame.mojom"
 if grep -Fq 'SetTmbShields(bool block_ads);' "$mojom"; then
-  edit "$mojom" -e 's/  SetTmbShields(bool block_ads);/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);/'
+  edit "$mojom" -e 's/  SetTmbShields(bool block_ads);/  SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);/'
 elif grep -Fq 'SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);' "$mojom"; then
-  edit "$mojom" -e 's/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);/'
+  edit "$mojom" -e 's/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);/  SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);/'
 elif grep -Fq 'SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules);' "$mojom"; then
-  edit "$mojom" -e 's/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules);/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);/'
-elif ! grep -Fq 'SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);' "$mojom"; then
-  edit "$mojom" -e '/^interface ChromeRenderFrame {$/a\  // Native TMB content filtering follows the profile Shields switch.\n  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);'
+  edit "$mojom" -e 's/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules);/  SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);/'
+elif grep -Fq 'SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);' "$mojom"; then
+  edit "$mojom" -e 's/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);/  SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);/'
+elif ! grep -Fq 'SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);' "$mojom"; then
+  edit "$mojom" -e '/^interface ChromeRenderFrame {$/a\  // Native TMB content filtering follows the profile Shields switches.\n  SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, string cosmetic_css, string procedural_rules, string csp_header);'
 fi
 renderer_h="$src/chrome/renderer/chrome_render_frame_observer.h"
 if ! grep -Fq 'void DidCreateDocumentElement() override;' "$renderer_h"; then
   edit "$renderer_h" -e '/  void DidCreateNewDocument() override;/a\  void DidCreateDocumentElement() override;'
 fi
 if grep -Fq 'void SetTmbShields(bool block_ads) override;' "$renderer_h"; then
-  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads) override;/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;/' \
-    -e 's/  bool tmb_ads_enabled_ = true;/  bool tmb_ads_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;\n  std::string tmb_procedural_rules_;\n  std::string tmb_csp_;/'
+  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads) override;/  void SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;/' \
+    -e 's/  bool tmb_ads_enabled_ = true;/  bool tmb_ads_enabled_ = true;\n  bool tmb_tracking_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;\n  std::string tmb_procedural_rules_;\n  std::string tmb_csp_;/'
 elif grep -Fq 'void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css) override;' "$renderer_h"; then
-  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css) override;/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;/' \
+  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css) override;/  void SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;/' \
+    -e '/  bool tmb_ads_enabled_ = true;/a\  bool tmb_tracking_enabled_ = true;' \
     -e '/  std::string tmb_cosmetic_css_;/a\  std::string tmb_procedural_rules_;\n  std::string tmb_csp_;'
 elif grep -Fq 'void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css, const std::string& procedural_rules) override;' "$renderer_h"; then
-  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css, const std::string& procedural_rules) override;/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;/' \
+  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css, const std::string& procedural_rules) override;/  void SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;/' \
+    -e '/  bool tmb_ads_enabled_ = true;/a\  bool tmb_tracking_enabled_ = true;' \
     -e '/  std::string tmb_procedural_rules_;/a\  std::string tmb_csp_;'
-elif ! grep -Fq 'void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css, const std::string& procedural_rules, const std::string& csp_header) override;' "$renderer_h"; then
-  edit "$renderer_h" -e '/  \/\/ chrome::mojom::ChromeRenderFrame:/a\  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;\n  bool tmb_ads_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;\n  std::string tmb_procedural_rules_;\n  std::string tmb_csp_;'
+elif grep -Fq 'void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css, const std::string& procedural_rules, const std::string& csp_header) override;' "$renderer_h"; then
+  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css, const std::string& procedural_rules, const std::string& csp_header) override;/  void SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;/' \
+    -e '/  bool tmb_ads_enabled_ = true;/a\  bool tmb_tracking_enabled_ = true;'
+elif ! grep -Fq 'void SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, const std::string& cosmetic_css, const std::string& procedural_rules, const std::string& csp_header) override;' "$renderer_h"; then
+  edit "$renderer_h" -e '/  \/\/ chrome::mojom::ChromeRenderFrame:/a\  void SetTmbShields(bool block_ads, bool block_tracking, bool runtime_database, const std::string\& cosmetic_css, const std::string\& procedural_rules, const std::string\& csp_header) override;\n  bool tmb_ads_enabled_ = true;\n  bool tmb_tracking_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;\n  std::string tmb_procedural_rules_;\n  std::string tmb_csp_;'
+fi
+if ! grep -Fq 'bool tmb_tracking_enabled_ = true;' "$renderer_h"; then
+  edit "$renderer_h" -e '/  bool tmb_ads_enabled_ = true;/a\  bool tmb_tracking_enabled_ = true;'
 fi
 if ! grep -Fq 'std::string tmb_procedural_rules_;' "$renderer_h"; then
   edit "$renderer_h" -e '/  std::string tmb_cosmetic_css_;/a\  std::string tmb_procedural_rules_;'
@@ -174,9 +188,11 @@ if ! grep -Fq 'void RunTmbDocumentStart();' "$renderer_h"; then
 fi
 cat > "$work/renderer" <<'CPP'
 void ChromeRenderFrameObserver::SetTmbShields(
-    bool block_ads, bool runtime_database, const std::string& cosmetic_css,
-    const std::string& procedural_rules, const std::string& csp_header) {
+    bool block_ads, bool block_tracking, bool runtime_database,
+    const std::string& cosmetic_css, const std::string& procedural_rules,
+    const std::string& csp_header) {
   tmb_ads_enabled_ = block_ads;
+  tmb_tracking_enabled_ = block_tracking;
   tmb_runtime_database_ = runtime_database;
   tmb_cosmetic_css_ = cosmetic_css;
   tmb_procedural_rules_ = procedural_rules;
@@ -184,13 +200,14 @@ void ChromeRenderFrameObserver::SetTmbShields(
 }
 
 void ChromeRenderFrameObserver::DidCreateDocumentElement() {
-  if (!tmb_ads_enabled_) return;
+  if (!tmb_ads_enabled_ && !tmb_tracking_enabled_) return;
   auto document = render_frame()->GetWebFrame()->GetDocument();
   const GURL url = document.Url();
   if (!url.SchemeIsHTTPOrHTTPS()) return;
   const std::string css = tmb_runtime_database_
       ? tmb_cosmetic_css_
-      : tmb::content_filter::BuildCSS(url.host());
+      : tmb::content_filter::BuildCSS(url.host(), tmb_ads_enabled_,
+                                      tmb_tracking_enabled_);
   if (!css.empty()) {
     document.InsertStyleSheet(blink::WebString::FromUtf8(css), nullptr,
                               blink::WebCssOrigin::kUser);
@@ -198,12 +215,13 @@ void ChromeRenderFrameObserver::DidCreateDocumentElement() {
 }
 
 void ChromeRenderFrameObserver::RunTmbDocumentStart() {
-  if (!tmb_ads_enabled_) return;
+  if (!tmb_ads_enabled_ && !tmb_tracking_enabled_) return;
   const GURL url = render_frame()->GetWebFrame()->GetDocument().Url();
   if (!url.SchemeIsHTTPOrHTTPS()) return;
   const std::string rules = tmb_runtime_database_
       ? tmb_procedural_rules_
-      : tmb::content_filter::BuildProceduralRules(url.host());
+      : tmb::content_filter::BuildProceduralRules(
+            url.host(), tmb_ads_enabled_, tmb_tracking_enabled_);
   if (!rules.empty()) {
     render_frame()->ExecuteJavaScript(base::UTF8ToUTF16(
         tmb::content_filter::BuildProceduralScript(rules)));

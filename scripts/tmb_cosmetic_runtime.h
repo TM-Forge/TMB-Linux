@@ -63,11 +63,14 @@ inline std::string TmbCosmeticJsonEscape(std::string_view value) {
   out.push_back('"');
   return out;
 }
-inline std::string BuildCSS(std::string_view host) {
+inline std::string BuildCSS(std::string_view host,
+                            bool block_ads = true,
+                            bool block_tracking = true) {
   bool generic_disabled = false;
   std::set<std::string_view> hidden;
   std::set<std::string_view> exceptions;
   for (const auto& rule : kCosmeticRules) {
+    if (rule.tracking ? !block_tracking : !block_ads) continue;
     if (!ScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) return {};
     if (rule.kind == 2) generic_disabled = true;
@@ -75,6 +78,7 @@ inline std::string BuildCSS(std::string_view host) {
       exceptions.insert(rule.selector);
   }
   for (const auto& rule : kCosmeticRules) {
+    if (rule.tracking ? !block_tracking : !block_ads) continue;
     if (rule.kind != 0 || (generic_disabled && rule.scope.empty()) ||
         !ScopeApplies(host, rule.scope) || exceptions.contains(rule.selector))
       continue;
@@ -87,11 +91,14 @@ inline std::string BuildCSS(std::string_view host) {
   }
   return css;
 }
-inline std::string BuildProceduralRules(std::string_view host) {
+inline std::string BuildProceduralRules(std::string_view host,
+                                        bool block_ads = true,
+                                        bool block_tracking = true) {
   bool generic_disabled = false;
   bool hide_all = false;
   std::set<std::string_view> exceptions;
   for (const auto& rule : kCosmeticRules) {
+    if (rule.tracking ? !block_tracking : !block_ads) continue;
     if (!ScopeApplies(host, rule.scope)) continue;
     if (rule.kind == 3) { hide_all = true; break; }
     if (rule.kind == 2) generic_disabled = true;
@@ -102,6 +109,7 @@ inline std::string BuildProceduralRules(std::string_view host) {
   std::string json = "[";
   bool first = true;
   for (const auto& rule : kCosmeticRules) {
+    if (rule.tracking ? !block_tracking : !block_ads) continue;
     if (rule.kind != 4 && rule.kind != 6 && rule.kind != 8 &&
         rule.kind != 10) continue;
     if ((generic_disabled && rule.scope.empty()) ||
