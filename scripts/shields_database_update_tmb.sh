@@ -28,26 +28,31 @@ def write(rel, text):
 
 def add_includes(text, includes):
     lines = text.splitlines(keepends=True)
-    # insert all missing includes after the last top-level #include block item
+    # Insert after the last unconditional top-level include so conditional
+    # blocks such as #if BUILDFLAG(...) cannot hide the include.
+    depth = 0
+    top_include_at = None
+    for i, existing in enumerate(lines):
+        stripped = existing.strip()
+        if stripped.startswith(('#if ', '#if\t', '#ifdef ', '#ifndef ')):
+            depth += 1
+        elif stripped.startswith('#endif'):
+            depth = max(0, depth - 1)
+        elif depth == 0 and (existing.startswith('#include "') or existing.startswith('#include <')):
+            top_include_at = i + 1
     for include in includes:
         line = '#include "' + include + '"\n'
         if line in lines:
             continue
-        insert_at = None
-        for i, existing in enumerate(lines):
-            if existing.startswith('#include "'):
-                insert_at = i + 1
+        insert_at = top_include_at
         if insert_at is None:
-            for i, existing in enumerate(lines):
-                if existing.startswith('#include <'):
-                    insert_at = i + 1
-        if insert_at is None:
-            # after copyright/header guard
-            insert_at = 0
             for i, existing in enumerate(lines):
                 if existing.startswith('#ifndef') or existing.startswith('#define'):
                     insert_at = i + 1
+        if insert_at is None:
+            insert_at = 0
         lines.insert(insert_at, line)
+        top_include_at = insert_at + 1
     return ''.join(lines)
 
 def replace_once(text, old, new, label):
