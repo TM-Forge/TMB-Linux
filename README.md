@@ -26,10 +26,10 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 ## วิธีรัน
 
 ```bash
-./install.sh          # ติดตั้งไปที่ ~/TMWorks/tmb และแทนที่ของเดิมถ้ามีอยู่แล้ว
-~/TMWorks/tmb/tmb https://example.com
-~/TMWorks/tmb/tmb --open-url https://example.com
-~/TMWorks/tmb/tmb-open-url https://example.com
+./install.sh          # ติดตั้งไปที่ ~/TM-Forge/tmb และแทนที่ของเดิมถ้ามีอยู่แล้ว
+~/TM-Forge/tmb/tmb https://example.com
+~/TM-Forge/tmb/tmb --open-url https://example.com
+~/TM-Forge/tmb/tmb-open-url https://example.com
 ```
 
 `install.sh` ติดตั้ง desktop entry ไว้ที่ `~/.local/share/applications/tmb.desktop` (พร้อมไอคอนใน `~/.local/share/icons/hicolor/scalable/apps/tmb.svg`) โดยชี้ `Exec` มาที่ตำแหน่งที่ติดตั้งจริง ทำให้ค้นหาเจอในเมนูแอป (Super)
@@ -46,7 +46,7 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 - `runtime/mesa/` — `radeonsi` VA-API/DRI, RADV Vulkan, EGL/GBM, drirc และ ICD JSON เฉพาะ AMD
 - runtime ทั้งสองส่วนดึงจาก release ของ [FFmpeg-Build](https://github.com/TM-Forge/FFmpeg-Build) และ [Mesa-Build](https://github.com/TM-Forge/Mesa-Build) ตามเวอร์ชันใน `ffmpeg-build.conf` / `mesa-build.conf` ตอน build ในเครื่อง
 - `libvulkan.so.1`
-- `install.sh` สำหรับติดตั้งไปที่ `~/TMWorks/tmb`
+- `install.sh` สำหรับติดตั้งไปที่ `~/TM-Forge/tmb`
 
 ## การตั้งค่า
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install tmb into ~/TMWorks/tmb, replacing any previous copy.
+# Install tmb into ~/TM-Forge/tmb, replacing any previous copy.
 # Also installs the desktop entry for the current user (application menu)
 # with paths pointing at the installed folder.
 set -euo pipefail
@@ -8,7 +8,7 @@ APP_NAME="tmb"
 LAUNCHER="tmb"
 DESKTOP_NAME="TMB.desktop"
 SRC_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="${TMWORKS_ROOT:-$HOME/TMWorks}"
+ROOT="${TMFORGE_ROOT:-$HOME/TM-Forge}"
 DEST="$ROOT/$APP_NAME"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 APPS_DIR="$DATA_HOME/applications"
