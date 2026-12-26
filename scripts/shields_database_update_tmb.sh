@@ -452,6 +452,7 @@ rel = 'chrome/browser/ui/webui/settings/settings_ui.cc'
 text = read(rel)
 text = add_includes(text, [
     'base/files/file_path.h',
+    'base/task/sequenced_task_runner.h',
     'base/files/file_util.h',
     'base/functional/bind.h',
     'base/time/time.h',
@@ -466,6 +467,23 @@ text = add_includes(text, [
 ])
 if '#include <optional>' not in text:
     text = replace_once(text, '#include <memory>\n', '#include <memory>\n#include <optional>\n', rel)
+if 'class TmbShieldsUpdateHandler final' in text:
+    text = text.replace('if (args.empty() || !args[0].is_int()) return;',
+                        'if (args.empty() || !args[0].is_string()) return;')
+    text = text.replace('if (pending_callback_id_ >= 0 || current_loader_) {',
+                        'if (!pending_callback_id_.empty() || current_loader_) {')
+    text = text.replace('pending_callback_id_ = args[0].GetInt();',
+                        'pending_callback_id_ = args[0].GetString();')
+    text = text.replace('int pending_callback_id_ = -1;',
+                        'std::string pending_callback_id_;')
+    text = text.replace('if (pending_callback_id_ >= 0) {',
+                        'if (!pending_callback_id_.empty()) {')
+    text = text.replace('pending_callback_id_ = -1;',
+                        'pending_callback_id_.clear();')
+    text = text.replace('      StartDownload(/*which=*/1);',
+                        '      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(\n'
+                        '          FROM_HERE, base::BindOnce(&TmbShieldsUpdateHandler::StartDownload,\n'
+                        '                                    base::Unretained(this), 1));')
 if 'class TmbShieldsUpdateHandler final' not in text:
     handler = r"""class TmbShieldsUpdateHandler final : public content::WebUIMessageHandler {
  public:
@@ -519,12 +537,12 @@ if 'class TmbShieldsUpdateHandler final' not in text:
 
   void HandleUpdate(const base::ListValue& args) {
     AllowJavascript();
-    if (args.empty() || !args[0].is_int()) return;
-    if (pending_callback_id_ >= 0 || current_loader_) {
+    if (args.empty() || !args[0].is_string()) return;
+    if (!pending_callback_id_.empty() || current_loader_) {
       ResolveJavascriptCallback(args[0], base::Value("Update already in progress"));
       return;
     }
-    pending_callback_id_ = args[0].GetInt();
+    pending_callback_id_ = args[0].GetString();
     StartDownload(/*which=*/0);
   }
 
@@ -570,7 +588,9 @@ if 'class TmbShieldsUpdateHandler final' not in text:
         return;
       }
       pending_ads_ = std::move(*body);
-      StartDownload(/*which=*/1);
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&TmbShieldsUpdateHandler::StartDownload,
+                                    base::Unretained(this), 1));
       return;
     }
     if (body->find("! Title: EasyPrivacy") == std::string::npos) {
@@ -601,14 +621,14 @@ if 'class TmbShieldsUpdateHandler final' not in text:
   void FinishUpdate(std::string message) {
     current_loader_.reset();
     url_loader_factory_ = nullptr;
-    if (pending_callback_id_ >= 0) {
+    if (!pending_callback_id_.empty()) {
       ResolveJavascriptCallback(base::Value(pending_callback_id_),
                                 base::Value(std::move(message)));
-      pending_callback_id_ = -1;
+      pending_callback_id_.clear();
     }
   }
 
-  int pending_callback_id_ = -1;
+  std::string pending_callback_id_;
   std::string pending_ads_;
   std::string pending_tracking_;
   std::unique_ptr<network::SimpleURLLoader> current_loader_;

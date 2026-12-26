@@ -590,6 +590,7 @@ printf 'TMB final UI exclusions applied: no tips, promotions, More tools buttons
 "$root/scripts/hover_events_tmb.sh" "$src"
 "$root/scripts/controls_scrollbars_tmb.sh" "$src"
 "$root/scripts/button_contrast_tmb.sh" "$src"
+"$root/scripts/instant_hover_tmb.sh" "$src"
 "$root/scripts/tab_audio_hover_contrast_tmb.sh" "$src"
 "$root/scripts/port_policy_tmb.sh" "$src"
 "$root/scripts/remove_devtools_tmb.sh" "$src"
