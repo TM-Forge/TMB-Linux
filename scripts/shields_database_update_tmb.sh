@@ -213,6 +213,7 @@ if 'TmbCosmeticCSSForHost' not in text:
         '\n  bool TmbShieldsRuntimeDatabaseActive();\n'
         '  std::string TmbCosmeticCSSForHost(std::string_view host);\n'
         '  std::string TmbProceduralRulesForHost(std::string_view host);\n'
+        '  std::string TmbCSPForURL(const GURL& url);\n'
         '  void UpdateTmbShieldsDatabase();\n', rel)
 if 'TmbProceduralRulesForHost' not in text:
     anchor_method = '  std::string TmbCosmeticCSSForHost(std::string_view host);\n'
@@ -220,6 +221,17 @@ if 'TmbProceduralRulesForHost' not in text:
         raise SystemExit('error: profile_network_context_service.h cosmetic anchor missing')
     text = insert_after(text, anchor_method,
         '  std::string TmbProceduralRulesForHost(std::string_view host);\n', rel)
+if 'TmbCSPForURL' not in text:
+    anchor_method = '  std::string TmbProceduralRulesForHost(std::string_view host);\n'
+    if anchor_method not in text:
+        raise SystemExit('error: profile_network_context_service.h procedural anchor missing')
+    text = insert_after(text, anchor_method,
+        '  std::string TmbCSPForURL(const GURL& url);\n', rel)
+if 'class GURL;' not in text:
+    text = replace_once(text,
+        'class ProfileNetworkContextService\n',
+        'class GURL;\n\nclass ProfileNetworkContextService\n',
+        rel)
 if 'EnsureTmbShieldsDatabaseLoaded' not in text:
     anchor = '  PrefChangeRegistrar pref_change_registrar_;\n'
     if anchor not in text:
@@ -238,6 +250,7 @@ text = read(rel)
 includes = [
     'base/files/file_util.h',
     'net/url_request/tmb_privacy_filter.h',
+    'url/gurl.h',
 ]
 text = add_includes(text, includes)
 if 'TmbReadShieldsDatabaseFiles' not in text:
@@ -344,6 +357,19 @@ if 'ProfileNetworkContextService::TmbProceduralRulesForHost' not in text:
 
 '''
     text = insert_before(text, anchor_rules, method_rules, rel)
+if 'ProfileNetworkContextService::TmbCSPForURL' not in text:
+    anchor_csp = 'void ProfileNetworkContextService::UpdateTmbShieldsDatabase() {\n'
+    if anchor_csp not in text:
+        raise SystemExit('error: profile csp update anchor missing')
+    method_csp = """std::string ProfileNetworkContextService::TmbCSPForURL(
+    const GURL& url) {
+  EnsureTmbShieldsDatabaseLoaded();
+  if (!tmb_filter_data_) return net::tmb::BuildCSP(url);
+  return net::tmb::BuildCSP(url, tmb_filter_data_.get());
+}
+
+"""
+    text = insert_before(text, anchor_csp, method_csp, rel)
 if 'network_context_params->tmb_ads_list' not in text:
     anchor = """  network_context_params->tmb_block_tracking =
       profile_->GetPrefs()->GetBoolean("tmb.shields.tracking");

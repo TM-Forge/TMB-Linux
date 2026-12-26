@@ -24,6 +24,11 @@ function emit_rule(group_name, source, host, tail, domains, mask, flags) {
   printf "%s\t%s\t%s\t%d\t%d\n", host, tail, domains, mask, flags \
       >> (output_dir "/" group_name "_" output_kind)
 }
+function emit_csp(group_name, source, host, tail, domains, mask, flags, directive) {
+  output_kind = source ? "csp_exceptions" : "csp_block"
+  printf "%s\t%s\t%s\t%d\t%d\t%s\n", host, tail, domains, mask, flags, directive \
+      >> (output_dir "/" group_name "_" output_kind)
+}
 function valid_host(host) {
   if (host !~ /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/ ||
       host ~ /\.\./ || host ~ /(^|\.)-|-(\.|$)/) return 0
@@ -53,26 +58,54 @@ BEGIN {
     next
   }
 
-  option_start = index(line, "$")
-  if (option_start) {
-    options = substr(line, option_start + 1)
-    line = substr(line, 1, option_start - 1)
+  # Options start at '$'. For /regex/ filters the body can contain an end
+  # anchor '$' before the closing slash, so find the closing slash first when
+  # the line begins with '/'.
+  options = ""
+  if (substr(line, 1, 1) == "/") {
+    regex_close = 0
+    esc = 0
+    for (ci = 2; ci <= length(line); ci++) {
+      c = substr(line, ci, 1)
+      if (esc) { esc = 0; continue }
+      if (c == "\\") { esc = 1; continue }
+      if (c == "/" && (ci == length(line) || substr(line, ci + 1, 1) == "$")) {
+        regex_close = ci
+        break
+      }
+    }
+    if (regex_close) {
+      if (regex_close < length(line)) {
+        options = substr(line, regex_close + 2)
+        line = substr(line, 1, regex_close)
+      }
+    } else {
+      option_start = index(line, "$")
+      if (option_start) {
+        options = substr(line, option_start + 1)
+        line = substr(line, 1, option_start - 1)
+      }
+    }
   } else {
-    options = ""
+    option_start = index(line, "$")
+    if (option_start) {
+      options = substr(line, option_start + 1)
+      line = substr(line, 1, option_start - 1)
+    }
   }
-  if (line == "") next
 
   is_regex = 0
   host = ""
   tail = ""
   require_subdomain = 0
+  host_pattern = 0
   if (domain_mode) {
     raw = substr(line, 3)
     if (raw ~ /^\*\./) {
       require_subdomain = 1
       sub(/^\*\./, "", raw)
     }
-    split_at = match(raw, /[^a-zA-Z0-9.-]/)
+    split_at = match(raw, /[^a-zA-Z0-9.*_-]/)
     if (split_at) {
       host = substr(raw, 1, split_at - 1)
       tail = substr(raw, split_at)
@@ -83,12 +116,20 @@ BEGIN {
     if (tail ~ /^:/) next
     if (tail ~ /^\?/) tail = "/" tail
     host = tolower(host)
-    if (!valid_host(host)) next
+    if (host == "") next
+    if (!valid_host(host)) {
+      # Wildcard or prefix host such as google.*, filemoon-*, or 142.91.159.
+      if (host !~ /^[a-z0-9.*_-]+$/ || host !~ /[a-z0-9*]/) next
+      host_pattern = 1
+    }
   } else {
-    # Generic URL pattern (not host-anchored) or /regex/ filter.
-    if (line ~ /^\/.*\/$/) {
+    # Generic URL pattern (not host-anchored) or /regex/ filter. An empty
+    # pattern with options (e.g. $third-party,domain=...) matches any URL.
+    if (substr(line, 1, 1) == "/" && line ~ /^\/.*\/$/) {
       is_regex = 1
       tail = line
+    } else if (line == "") {
+      tail = "*"
     } else {
       tail = line
     }
@@ -107,14 +148,18 @@ BEGIN {
   important = 0
   unsupported = 0
   domains = ""
+  has_csp = 0
+  csp_directive = ""
 
   option_count = split(options, option_list, ",")
   for (i = 1; i <= option_count && options != ""; i++) {
-    option = tolower(option_list[i])
+    raw_option = option_list[i]
+    option = tolower(raw_option)
     negated = 0
     if (option ~ /^~/) {
       negated = 1
       sub(/^~/, "", option)
+      sub(/^~/, "", raw_option)
     }
 
     if (option == "third-party" || option == "3p") {
@@ -158,8 +203,16 @@ BEGIN {
         option == "redirect-rule" || index(option, "redirect-rule=") == 1) {
       continue
     }
-    if (option == "csp" || index(option, "csp=") == 1 ||
-        option == "badfilter" ||
+    if (option == "csp" || index(option, "csp=") == 1) {
+      if (negated) {
+        unsupported = 1
+      } else {
+        has_csp = 1
+        if (index(option, "csp=") == 1) csp_directive = substr(raw_option, 5)
+      }
+      continue
+    }
+    if (option == "badfilter" ||
         index(option, "method=") == 1 ||
         option == "generichide" || option == "elemhide" ||
         option == "ghide" || option == "ehide") {
@@ -201,6 +254,11 @@ BEGIN {
   }
   flags = (third_party_only ? 2 : 0) + (first_party_only ? 4 : 0) \
       + (require_subdomain ? 8 : 0) + (match_case ? 16 : 0) \
-      + (important ? 32 : 0) + (is_regex ? 64 : 0)
-  emit_rule(rule_group, is_exception, host, tail, domains, type_mask, flags)
+      + (important ? 32 : 0) + (is_regex ? 64 : 0) \
+      + (host_pattern ? 128 : 0)
+  if (has_csp) {
+    emit_csp(rule_group, is_exception, host, tail, domains, type_mask, flags, csp_directive)
+  } else {
+    emit_rule(rule_group, is_exception, host, tail, domains, type_mask, flags)
+  }
 }

@@ -3,21 +3,78 @@
 function is_procedural(selector) {
   return selector ~ /:(has-text|contains|-abp-contains|xpath|-abp-properties|upward|remove|style|matches-css|matches-attr|matches-path|watch-attr|others|min-text-length|nth-ancestor|if-not|if)\(/
 }
+function trim(s) {
+  sub(/^[ \t]+/, "", s)
+  sub(/[ \t]+$/, "", s)
+  return s
+}
+function valid_scope_host(host) {
+  return host ~ /^[a-z0-9.*_-]+$/ && host ~ /[a-z0-9*]/
+}
+function normalize_host(host) {
+  host = tolower(host)
+  if (host ~ /\.$/) host = host "*"
+  return host
+}
 BEGIN {
   # markers: #?# extended hide, #@?# exception, #@# exception, ## hide.
 }
 {
   sub(/\r$/, "")
   if ($0 == "" || $0 ~ /^!/) next
-  if ($0 ~ /^@@\|\|[a-zA-Z0-9.*_-]+\^\$(generichide|elemhide)$/) {
-    host = $0
-    sub(/^@@\|\|/, "", host)
-    sub(/\^.*/, "", host)
-    kind = $0 ~ /\$elemhide$/ ? 3 : 2
-    printf "%s\t\t%d\n", tolower(host), kind
-    next
+  if ($0 ~ /^@@/) {
+    # Cosmetic-disable exceptions: @@||host^$generichide, @@||host$elemhide,
+    # @@://host.$generichide, and @@$generichide,domain=a|b.
+    rest = substr($0, 3)
+    opt = ""
+    pat = rest
+    pos = index(rest, "$")
+    if (pos > 0) {
+      pat = substr(rest, 1, pos - 1)
+      opt = substr(rest, pos + 1)
+    }
+    kind = 0
+    if (opt == "generichide" || index(opt, "generichide,") == 1) kind = 2
+    else if (opt == "elemhide" || index(opt, "elemhide,") == 1) kind = 3
+    if (kind > 0) {
+      scope = ""
+      if (pat == "" || pat ~ /^\/\//) {
+        # domain= option carries the site scope
+        n = split(opt, parts, ",")
+        for (i = 1; i <= n; i++) {
+          if (index(parts[i], "domain=") == 1) {
+            dval = substr(parts[i], 8)
+            dc = split(dval, dl, "|")
+            for (j = 1; j <= dc; j++) {
+              d = dl[j]
+              if (d == "" || d ~ /^~/) continue
+              d = normalize_host(d)
+              if (!valid_scope_host(d)) continue
+              if (scope != "") scope = scope ","
+              scope = scope d
+            }
+          }
+        }
+      } else if (pat ~ /^\|\|/) {
+        d = substr(pat, 3)
+        sub(/^\*\./, "", d)
+        sub(/[\/^?:].*$/, "", d)
+        d = normalize_host(d)
+        if (valid_scope_host(d)) scope = d
+      } else if (pat ~ /^:\/\//) {
+        d = substr(pat, 4)
+        sub(/[\/^?:].*$/, "", d)
+        d = normalize_host(d)
+        if (valid_scope_host(d)) scope = d
+      }
+      if (scope != "") {
+        printf "%s\t\t%d\n", scope, kind
+        next
+      }
+    }
+    if (pat ~ /^(@@)?\|\|/ || $0 ~ /^@@\|\|/) next
   }
-  if ($0 ~ /^(@@)?\|\|/) next
+  if ($0 ~ /^\|\|/) next
   marker_len = 0
   kind = 0
   if ((pos = index($0, "#@?#")) > 0) {
@@ -41,11 +98,27 @@ BEGIN {
   }
   if (selector == "") next
   if (selector ~ /^\+js\(/ || selector ~ /^\^/) next
-  if (selector ~ /[{}]/) next
+  if (selector ~ /[{}]/) {
+    if (selector ~ /\{[^{}]*\}[ \t]*$/) {
+      brace_pos = match(selector, /\{[^{}]*\}[ \t]*$/)
+      inside = substr(selector, brace_pos + 1)
+      sub(/[ \t]*\}[ \t]*$/, "", inside)
+      inside = trim(inside)
+      base = trim(substr(selector, 1, brace_pos - 1))
+      if (base == "" || inside == "") next
+      if (tolower(inside) ~ /(^|;)[ \t]*remove[ \t]*:[ \t]*true/) {
+        selector = base
+      } else {
+        selector = base ":style(" inside ")"
+      }
+    } else {
+      next
+    }
+  }
   if (selector ~ /#@#%#|#%#/) next
   if (kind == 0 || kind == 1) {
     if (selector ~ /:style\(/) {
-      kind = (kind == 1 ? 6 : 6)
+      kind = (kind == 1 ? 5 : 6)
     } else if (is_procedural(selector)) {
       kind = (kind == 1 ? 5 : 4)
     }

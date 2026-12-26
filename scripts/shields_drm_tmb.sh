@@ -98,7 +98,8 @@ namespace net::tmb {
 inline constexpr uint32_t kAllRequestTypes = 8191u;
 enum RuleFlag : uint32_t {
   kThirdPartyOnly = 2u, kFirstPartyOnly = 4u, kRequireSubdomain = 8u,
-  kMatchCase = 16u, kImportant = 32u, kRegexPattern = 64u
+  kMatchCase = 16u, kImportant = 32u, kRegexPattern = 64u,
+  kHostPattern = 128u
 };
 struct Rule {
   std::string_view host;
@@ -106,20 +107,51 @@ struct Rule {
   std::string_view domains;
   uint32_t type_mask;
   uint32_t flags;
+  std::string_view directive;
 };
 CPP
 for spec in ads:easylist tracking:easyprivacy; do
   IFS=: read -r group list <<< "$spec"
-  for kind in block exceptions; do : > "$work/$group"_"$kind"; done
+  for kind in block exceptions csp_block csp_exceptions; do
+    : > "$work/$group"_"$kind"
+  done
   TMB_RULE_OUTPUT_DIR="$work" awk -v rule_group="$group" \
     -f "$root/scripts/compile_shields_rules_tmb.awk" \
     "$root/assets/tmb/blocklists/$list.txt"
+  for kind in csp_block csp_exceptions; do
+    name="$(printf '%s' "$group" | sed 's/^[a-z]/\U&/')"
+    if [[ "$kind" == "csp_exceptions" ]]; then suffix="CspExceptions"; else suffix="CspBlock"; fi
+    printf 'inline const Rule k%s%sRules[] = {\n  {"", "", "", kAllRequestTypes, 0u, ""},\n' \
+        "$name" "$suffix" >> "$work/filter"
+    LC_ALL=C sort -u "$work/$group"_"$kind" | awk -F '\t' '
+      function quote(s, out, i, c) {
+        out = "std::string_view(\""
+        for (i = 1; i <= length(s); i++) {
+          c = substr(s, i, 1)
+          if (c == "\\") out = out "\\\\"
+          else if (c == "\"") out = out "\\\""
+          else if (c == "\t") out = out "\\t"
+          else out = out c
+        }
+        return out "\", " length(s) ")"
+      }
+      NF >= 5 {
+        directive = (NF >= 6 ? $6 : "")
+        printf "  {%s, %s, %s, %su, %su, %s},\n",
+            quote($1), quote($2), quote($3), $4, $5, quote(directive)
+      }
+    ' >> "$work/filter"
+    printf '};\n' >> "$work/filter"
+  done
   for kind in block exceptions; do
     name="$(printf '%s' "$group" | sed 's/^[a-z]/\U&/')"
     if [[ "$kind" == "exceptions" ]]; then suffix="Exceptions"; else suffix="Block"; fi
-    printf 'inline const Rule k%s%sRules[] = {\n  {"", "", "", kAllRequestTypes, 0u},\n' \
+    printf 'inline const Rule k%s%sRules[] = {\n  {"", "", "", kAllRequestTypes, 0u, ""},\n' \
         "$name" "$suffix" >> "$work/filter"
-    LC_ALL=C sort -u "$work/$group"_"$kind" | awk -F '\t' '
+    LC_ALL=C sort -u "$work/$group"_"$kind" | awk -F '\t' 'BEGIN { OFS = "\t" } {
+      rank = ($1 == "" ? 0 : (int($5 / 128) % 2 ? 1 : 2));
+      print rank, $0
+    }' | LC_ALL=C sort -t $'\t' -k1,1n -k2,2 | cut -f2- | awk -F '\t' '
       function quote(s, out, i, c) {
         out = "std::string_view(\""
         for (i = 1; i <= length(s); i++) {
