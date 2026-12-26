@@ -30,7 +30,7 @@ class TmbShieldsTabHelper
   friend class content::WebContentsUserData<TmbShieldsTabHelper>;
   explicit TmbShieldsTabHelper(content::WebContents* contents);
   void UpdateAll();
-  void UpdateFrame(content::RenderFrameHost* frame);
+  void UpdateFrame(content::RenderFrameHost* frame, const GURL& url);
   raw_ptr<Profile> profile_;
   PrefChangeRegistrar registrar_;
   std::uint32_t blocked_request_count_ = 0;

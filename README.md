@@ -13,6 +13,7 @@ TMB-Linux เป็นเบราว์เซอร์ `//chrome` ของ TMO
 - Chromium build ด้วย FFmpeg ภายในตัวเอง: `media_use_ffmpeg = true`, `ffmpeg_branding = "Chrome"`, `proprietary_codecs = true` สำหรับ H.264/AAC
 - runtime ที่ฝังอยู่: FFmpeg + libva + Mesa เฉพาะ AMD (radeonsi VA-API/DRI + RADV Vulkan) ตามเวอร์ชันใน `ffmpeg-build.conf` และ `mesa-build.conf` ของ repo build
 - มี Widevine CDM และแพตช์ความเป็นส่วนตัว/shields ภายในเครื่อง
+- หน้า Settings → Shields database มีปุ่ม Update database ดาวน์โหลด EasyList/EasyPrivacy ล่าสุดมาใช้แบบ runtime (เก็บไว้ในโปรไฟล์ที่ `TmbShields/`)
 - UI ภาษาอังกฤษและฟอนต์/asset ของ TMB เก็บไว้ในแอป
 
 ## ความต้องการ

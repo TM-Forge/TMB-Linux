@@ -598,3 +598,4 @@ printf 'TMB final UI exclusions applied: no tips, promotions, More tools buttons
 "$root/scripts/window_identity_tmb.sh" "$src"
 "$root/scripts/app_menu_block_tmb.sh" "$src"
 "$root/scripts/omnibox_icons_tmb.sh" "$src"
+"$root/scripts/shields_database_update_tmb.sh" "$src"

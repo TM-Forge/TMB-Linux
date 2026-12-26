@@ -84,10 +84,14 @@ cat > "$work/filter" <<'CPP'
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <deque>
 #include <iterator>
+#include <memory>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "net/url_request/tmb_request_metadata.h"
 #include "url/gurl.h"
 namespace net::tmb {
@@ -275,7 +279,7 @@ for header in base/strings/string_number_conversions.h base/strings/utf_string_c
     ui/views/widget/widget.h \
     ui/views/style/typography.h; do include "$toolbar" "$header"; done
 cat > "$work/shields_button" <<'CPP'
-// TMB Shields has no extension, service, telemetry or remote filter updater.
+// TMB Shields has no extension, service or telemetry; list updates run only from Settings.
 class TmbShieldsBubble final : public views::BubbleDialogDelegate {
  public:
   TmbShieldsBubble(views::View* anchor,

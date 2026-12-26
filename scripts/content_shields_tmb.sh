@@ -130,15 +130,22 @@ insert "$loader" '  // Set up UserData (pointing to `this`) first.' \
   'net::tmb::RequestType tmb_type' "$work/request_type"
 
 mojom="$src/chrome/common/chrome_render_frame.mojom"
-if ! grep -Fq 'SetTmbShields(bool block_ads);' "$mojom"; then
-  edit "$mojom" -e '/^interface ChromeRenderFrame {$/a\  // Native TMB content filtering follows the profile Shields switch.\n  SetTmbShields(bool block_ads);'
+TMB_SHIELDS_MOJO='  // Native TMB content filtering follows the profile Shields switch.\n  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);'
+if grep -Fq 'SetTmbShields(bool block_ads);' "$mojom"; then
+  edit "$mojom" -e "s/  \/\/ Native TMB content filtering follows the profile Shields switch\./  \/\/ Native TMB content filtering follows the profile Shields switch./" \
+    -e 's/  SetTmbShields(bool block_ads);/  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);/'
+elif ! grep -Fq 'SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);' "$mojom"; then
+  edit "$mojom" -e '/^interface ChromeRenderFrame {$/a\  // Native TMB content filtering follows the profile Shields switch.\n  SetTmbShields(bool block_ads, bool runtime_database, string cosmetic_css);'
 fi
 renderer_h="$src/chrome/renderer/chrome_render_frame_observer.h"
 if ! grep -Fq 'void DidCreateDocumentElement() override;' "$renderer_h"; then
   edit "$renderer_h" -e '/  void DidCreateNewDocument() override;/a\  void DidCreateDocumentElement() override;'
 fi
-if ! grep -Fq 'void SetTmbShields(bool block_ads) override;' "$renderer_h"; then
-  edit "$renderer_h" -e '/  \/\/ chrome::mojom::ChromeRenderFrame:/a\  void SetTmbShields(bool block_ads) override;\n  bool tmb_ads_enabled_ = true;'
+if grep -Fq 'void SetTmbShields(bool block_ads) override;' "$renderer_h"; then
+  edit "$renderer_h" -e 's/  void SetTmbShields(bool block_ads) override;/  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css) override;/' \
+    -e 's/  bool tmb_ads_enabled_ = true;/  bool tmb_ads_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;/'
+elif ! grep -Fq 'void SetTmbShields(bool block_ads, bool runtime_database, const std::string& cosmetic_css) override;' "$renderer_h"; then
+  edit "$renderer_h" -e '/  \/\/ chrome::mojom::ChromeRenderFrame:/a\  void SetTmbShields(bool block_ads, bool runtime_database, const std::string\& cosmetic_css) override;\n  bool tmb_ads_enabled_ = true;\n  bool tmb_runtime_database_ = false;\n  std::string tmb_cosmetic_css_;'
 fi
 renderer="$src/chrome/renderer/chrome_render_frame_observer.cc"
 include "$renderer" 'chrome/renderer/tmb_content_filter.h'
@@ -153,8 +160,11 @@ if ! grep -Fq 'void RunTmbDocumentStart();' "$renderer_h"; then
   edit "$renderer_h" -e '/  ~ChromeRenderFrameObserver() override;/a\  void RunTmbDocumentStart();'
 fi
 cat > "$work/renderer" <<'CPP'
-void ChromeRenderFrameObserver::SetTmbShields(bool block_ads) {
+void ChromeRenderFrameObserver::SetTmbShields(
+    bool block_ads, bool runtime_database, const std::string& cosmetic_css) {
   tmb_ads_enabled_ = block_ads;
+  tmb_runtime_database_ = runtime_database;
+  tmb_cosmetic_css_ = cosmetic_css;
 }
 
 void ChromeRenderFrameObserver::DidCreateDocumentElement() {
@@ -162,7 +172,9 @@ void ChromeRenderFrameObserver::DidCreateDocumentElement() {
   auto document = render_frame()->GetWebFrame()->GetDocument();
   const GURL url = document.Url();
   if (!url.SchemeIsHTTPOrHTTPS()) return;
-  const auto css = tmb::content_filter::BuildCSS(url.host());
+  const std::string css = tmb_runtime_database_
+      ? tmb_cosmetic_css_
+      : tmb::content_filter::BuildCSS(url.host());
   if (!css.empty()) {
     document.InsertStyleSheet(blink::WebString::FromUtf8(css), nullptr,
                               blink::WebCssOrigin::kUser);

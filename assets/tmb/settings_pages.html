@@ -24,6 +24,9 @@
   #tmbPortExceptions { margin: 12px 0 8px; }
   #tmbPortExceptions li { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0; overflow-wrap: anywhere; }
   #tmbPortStatus { min-height: 18px; margin: 8px 0 0; font-size: 13px; }
+  #tmbShieldsDatabase button { color: var(--cr-primary-text-color, #eeeef0); background: var(--cr-button-background-color, #303137); border: 1px solid var(--cr-separator-color, #777982); padding: 8px 14px; min-height: 36px; cursor: pointer; }
+  #tmbShieldsDatabase button:disabled { opacity: 0.6; cursor: default; }
+  #tmbShieldsStatus, #tmbShieldsUpdateStatus { margin: 12px 0 0; }
   cr-view-manager[show-all] > .tmb-custom-page { display: none !important; }
 </style>
 <div slot="view" id="tmbPages" class="tmb-custom-page">
@@ -71,5 +74,12 @@
   </form>
   <p id="tmbPortStatus" role="status" aria-live="polite"></p>
   <ul id="tmbPortExceptions" aria-label="Allowed origins"></ul>
+</div>
+<div slot="view" id="tmbShieldsDatabase" class="tmb-custom-page">
+  <h1>Shields database</h1>
+  <p>TMB Shields uses EasyList for advertising requests and EasyPrivacy for tracking requests. Downloading the latest lists updates the local database on this machine; no browsing data is uploaded.</p>
+  <p id="tmbShieldsStatus" role="status" aria-live="polite">Checking database…</p>
+  <button id="tmbShieldsUpdate" type="button">Update database</button>
+  <p id="tmbShieldsUpdateStatus" role="status" aria-live="polite"></p>
 </div>
 <!-- End TMB dedicated settings pages. -->

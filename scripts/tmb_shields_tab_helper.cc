@@ -3,6 +3,8 @@
 #include <limits>
 
 #include "base/functional/bind.h"
+#include "chrome/browser/net/profile_network_context_service.h"
+#include "chrome/browser/net/profile_network_context_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_render_frame.mojom.h"
 #include "components/prefs/pref_service.h"
@@ -25,15 +27,18 @@ TmbShieldsTabHelper::TmbShieldsTabHelper(content::WebContents* contents)
   registrar_.Add("tmb.shields.adblock",
       base::BindRepeating(&TmbShieldsTabHelper::UpdateAll,
                           base::Unretained(this)));
+  registrar_.Add("tmb.shields.database_revision",
+      base::BindRepeating(&TmbShieldsTabHelper::UpdateAll,
+                          base::Unretained(this)));
   UpdateAll();
 }
 TmbShieldsTabHelper::~TmbShieldsTabHelper() = default;
 void TmbShieldsTabHelper::RenderFrameCreated(content::RenderFrameHost* frame) {
-  UpdateFrame(frame);
+  UpdateFrame(frame, frame ? frame->GetLastCommittedURL() : GURL());
 }
 void TmbShieldsTabHelper::ReadyToCommitNavigation(
     content::NavigationHandle* navigation) {
-  UpdateFrame(navigation->GetRenderFrameHost());
+  UpdateFrame(navigation->GetRenderFrameHost(), navigation->GetURL());
 }
 void TmbShieldsTabHelper::DidFinishNavigation(
     content::NavigationHandle* navigation) {
@@ -60,11 +65,21 @@ void TmbShieldsTabHelper::ResourceLoadComplete(
 }
 void TmbShieldsTabHelper::UpdateAll() {
   web_contents()->ForEachRenderFrameHost(
-      [this](content::RenderFrameHost* frame) { UpdateFrame(frame); });
+      [this](content::RenderFrameHost* frame) {
+        UpdateFrame(frame, frame ? frame->GetLastCommittedURL() : GURL());
+      });
 }
-void TmbShieldsTabHelper::UpdateFrame(content::RenderFrameHost* frame) {
+void TmbShieldsTabHelper::UpdateFrame(content::RenderFrameHost* frame,
+                                      const GURL& url) {
   if (!frame || !frame->IsRenderFrameLive()) return;
   mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame> remote;
   frame->GetRemoteAssociatedInterfaces()->GetInterface(&remote);
-  remote->SetTmbShields(profile_->GetPrefs()->GetBoolean("tmb.shields.adblock"));
+  auto* service = ProfileNetworkContextServiceFactory::GetForContext(profile_);
+  const bool runtime_database =
+      service && service->TmbShieldsRuntimeDatabaseActive();
+  const std::string css =
+      runtime_database ? service->TmbCosmeticCSSForHost(url.host())
+                       : std::string();
+  remote->SetTmbShields(profile_->GetPrefs()->GetBoolean("tmb.shields.adblock"),
+                        runtime_database, css);
 }
