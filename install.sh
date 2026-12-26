@@ -77,6 +77,34 @@ if [[ -f "$DESKTOP_SRC" ]]; then
   printf 'ติดตั้ง desktop entry แล้วที่: %s\n' "$DESKTOP_FINAL"
 fi
 
+
+install_nodejs_dnf() {
+  command -v dnf >/dev/null 2>&1 || {
+    printf 'warning: dnf not found; install Node.js 18.17 or newer manually\n' >&2
+    return 0
+  }
+  printf 'ติดตั้ง Node.js ล่าสุดด้วย dnf ...\n'
+  local -a elev=()
+  if [[ ${EUID} -ne 0 ]]; then
+    if command -v sudo >/dev/null 2>&1 && [[ -t 0 ]]; then
+      elev=(sudo)
+    elif command -v pkexec >/dev/null 2>&1; then
+      elev=(pkexec)
+    elif command -v sudo >/dev/null 2>&1; then
+      elev=(sudo)
+    else
+      printf 'warning: ต้องใช้สิทธิ์ผู้ดูแลระบบสำหรับ dnf install nodejs\n' >&2
+      return 0
+    fi
+  fi
+  if ! "${elev[@]}" dnf install -y nodejs; then
+    printf 'warning: dnf install nodejs ไม่สำเร็จ; ติดตั้ง Node.js 18.17 ขึ้นไปเองแล้วรัน install.sh อีกครั้ง\n' >&2
+  fi
+}
+if [[ "${TMWORKS_SKIP_DNF_NODE:-0}" != 1 ]]; then
+  install_nodejs_dnf
+fi
+
 printf 'ติดตั้ง %s แล้วที่: %s\n' "$APP_NAME" "$DEST"
 if [[ -x "$DEST/$LAUNCHER" ]]; then
   printf 'รันได้ด้วย: %s\n' "$DEST/$LAUNCHER"
