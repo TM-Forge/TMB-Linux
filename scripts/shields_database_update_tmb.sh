@@ -690,7 +690,7 @@ method = """  private initializeTmbShieldsDatabase_() {
     const status = this.shadowRoot.querySelector<HTMLElement>('#tmbShieldsStatus');
     const updateStatus = this.shadowRoot.querySelector<HTMLElement>('#tmbShieldsUpdateStatus');
     if (!button || !status || !updateStatus || button.dataset.tmbBound === '1') return;
-    button.dataset.tmbBound = '1';
+    button.dataset['tmbBound'] = '1';
     const refresh = async () => {
       status.textContent = await sendWithPromise<string>('tmbGetShieldsDatabaseStatus');
     };
